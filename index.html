@@ -344,12 +344,13 @@ function frameRect(){
 }
 function clampFrame(x, y, w){
   const cw = stage.clientWidth, bottomH = $('bottom').offsetHeight || 210;
+  const topMin = 160;
   const bottomLimit = stage.clientHeight - bottomH - 10;
-  const maxW = Math.min(cw - 24, Math.max(180, (bottomLimit - 80) * 0.75));
-  w = Math.max(120, Math.min(w, maxW));
+  const maxW = Math.min(cw - 24, Math.max(160, (bottomLimit - topMin) * 0.75));
+  w = Math.max(110, Math.min(w, maxW));
   const h = w * 4 / 3;
   x = Math.max(12, Math.min(x, cw - w - 12));
-  y = Math.max(64, Math.min(y, Math.max(64, bottomLimit - h)));
+  y = Math.max(topMin, Math.min(y, Math.max(topMin, bottomLimit - h)));
   return {x, y, w};
 }
 function setFrame(x, y, w, animate){
