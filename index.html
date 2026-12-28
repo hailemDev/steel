@@ -34,6 +34,24 @@
   #frame.ready i{border-color:#2ee6a8}
   #frame.ready .box{border-color:rgba(46,230,168,.8);box-shadow:0 0 0 2px rgba(46,230,168,.15), inset 0 0 24px rgba(46,230,168,.12)}
   #frame.moving{transition:left .5s cubic-bezier(.22,1,.36,1),top .5s cubic-bezier(.22,1,.36,1),width .5s cubic-bezier(.22,1,.36,1)}
+  #modes{display:flex;justify-content:center;gap:8px;margin-bottom:10px}
+  .mode{min-width:96px;height:40px;padding:0 16px;border-radius:99px;background:rgba(10,8,16,.55);
+    border:1.5px solid rgba(255,255,255,.22);font-weight:800;font-size:14px;backdrop-filter:blur(8px)}
+  .mode.on{background:#fff;color:#14101c;border-color:#fff}
+  #maxGuide{position:absolute;inset:0;z-index:7;pointer-events:none}
+  #maxGuide[hidden]{display:none}
+  .maxArrow{position:absolute;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;
+    font-size:34px;font-weight:900;line-height:1;color:#fff;background:linear-gradient(135deg,#fd1d1d,#fcaf45);
+    box-shadow:0 8px 24px rgba(0,0,0,.45),0 0 0 3px rgba(255,255,255,.75);opacity:0;transform:scale(.65);transition:.25s}
+  .maxArrow.show{opacity:1;transform:scale(1);animation:maxPulse .75s ease-in-out infinite}
+  @keyframes maxPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.13)}}
+  .maxBadge{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:8px;
+    max-width:84%;padding:10px 16px;border-radius:99px;background:rgba(10,8,16,.74);border:1.5px solid rgba(255,255,255,.8);
+    font-size:15px;font-weight:800;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+  .maxBadge[hidden]{display:none!important}
+  .maxBadge .sym{font-size:24px;line-height:1}
+  .maxBadge.tilt{top:12px;transform:translate(-50%,0);font-size:13px;padding:8px 13px}
+  .maxBadge.ready{border-color:#2ee6a8;color:#2ee6a8}
   #topbar{position:absolute;top:0;left:0;right:0;z-index:10;display:flex;align-items:center;justify-content:space-between;
     padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 26px;
     background:linear-gradient(to bottom,rgba(5,3,10,.66),transparent)}
@@ -52,7 +70,8 @@
   #scorebar{height:5px;border-radius:99px;background:rgba(255,255,255,.18);margin-top:9px;overflow:hidden}
   #scorefill{height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#833ab4,#e1306c,#fcaf45);transition:width .35s}
   #scorefill.ready{background:#2ee6a8}
-  #zooms{display:flex;justify-content:center;gap:8px;margin-bottom:14px}
+  #zooms{display:flex;justify-content:center;gap:8px;margin-bottom:6px}
+  #zoomNote{text-align:center;font-size:11.5px;opacity:.78;margin:0 0 10px;text-shadow:0 1px 6px rgba(0,0,0,.7)}
   .zoom{min-width:52px;height:38px;padding:0 14px;border-radius:99px;background:rgba(10,8,16,.55);
     border:1px solid rgba(255,255,255,.22);font-weight:700;font-size:14px;backdrop-filter:blur(8px)}
   .zoom.on{background:#fff;color:#14101c}
@@ -106,6 +125,15 @@
     <video id="video" playsinline autoplay muted></video>
     <div id="grid"></div>
     <div id="frame" aria-hidden="true"><span class="box"></span><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i></div>
+    <div id="maxGuide" hidden aria-hidden="true">
+      <div id="arrowLeft" class="maxArrow">←</div>
+      <div id="arrowRight" class="maxArrow">→</div>
+      <div id="arrowUp" class="maxArrow">↑</div>
+      <div id="arrowDown" class="maxArrow">↓</div>
+      <div id="distanceBadge" class="maxBadge" hidden><span class="sym" id="distanceSym">✦</span><span id="distanceText">Toca Escanear</span></div>
+      <div id="tiltBadge" class="maxBadge tilt" hidden><span class="sym" id="tiltSym">⟳</span><span>Gíralo para nivelar</span></div>
+      <div id="readyBadge" class="maxBadge ready" hidden><span class="sym">✓</span><span>¡Ahí está!</span></div>
+    </div>
     <div id="topbar">
       <div class="brand"><img src="./icon-192.png" alt="">steel</div>
       <div class="topbtns">
@@ -113,7 +141,7 @@
         <button id="switchBtn" class="iconbtn" aria-label="Cambiar cámara">⇄</button>
       </div>
     </div>
-    <div id="startOverlay">
+    <div id="startOverlay" hidden>
       <img src="./icon-512.png" alt="Logo de steel">
       <h1>steel</h1>
       <p>Apunta normal. Toca ✦ y steel te dice dónde moverte para salir con la foto perfecta.</p>
@@ -123,9 +151,13 @@
       <p class="privacy">Tus fotos se quedan en tu teléfono. El análisis pasa en Chrome, sin subir nada a internet.</p>
     </div>
     <div id="bottom">
+      <div id="modes" role="group" aria-label="Modo de guía">
+        <button id="modeCuadro" class="mode on">Cuadro</button>
+        <button id="modeMax" class="mode">Max</button>
+      </div>
       <div id="guide">
-        <div id="guideTitle">Apunta normal</div>
-        <div id="guideText">Cuando te guste lo que ves, toca ✦ Escanear.</div>
+        <div id="guideTitle">Abriendo tu cámara…</div>
+        <div id="guideText">Si Chrome te pide permiso, acéptalo y entras directo.</div>
         <div id="scorebar"><div id="scorefill"></div></div>
       </div>
       <div id="zooms">
@@ -133,6 +165,7 @@
         <button class="zoom" data-z="2">2x</button>
         <button class="zoom" data-z="3">3x</button>
       </div>
+      <div id="zoomNote">El zoom 2x/3x puede ser recorte digital si Chrome no expone zoom real.</div>
       <div id="actions">
         <button id="scanBtn" class="sidebtn"><span class="ball">✦</span><span>Escanear</span></button>
         <button id="shutter" aria-label="Disparar"></button>
@@ -148,7 +181,7 @@
     </div>
     <div id="photoWrap"><img id="photoImg" alt="Tu foto con el look elegido"></div>
     <div id="looks"></div>
-    <p class="hint">Elige un look y descarga tu foto. Se guarda en tu teléfono, sin salir a internet.</p>
+    <p class="hint">Mejora automática aplicada a tu foto. Elige un look y descarga en la resolución real de la captura.</p>
   </section>
   <div id="toast"></div>
 </main>
@@ -157,14 +190,21 @@ const $ = id => document.getElementById(id);
 const stage = $('cameraView'), video = $('video'), frameEl = $('frame');
 const guideTitle = $('guideTitle'), guideText = $('guideText'), scoreFill = $('scorefill');
 const shutter = $('shutter'), scanBtn = $('scanBtn'), startOverlay = $('startOverlay');
+const maxGuide = $('maxGuide'), modeCuadroBtn = $('modeCuadro'), modeMaxBtn = $('modeMax');
+const maxArrows = {left:$('arrowLeft'), right:$('arrowRight'), up:$('arrowUp'), down:$('arrowDown')};
+const distanceBadge = $('distanceBadge'), distanceSym = $('distanceSym'), distanceText = $('distanceText');
+const tiltBadge = $('tiltBadge'), tiltSym = $('tiltSym'), readyBadge = $('readyBadge');
 let stream = null, demoStream = null, demoCanvas = null, demoCtx = null, demoRAF = 0, demoOn = false;
 let facing = 'environment', isDemo = false, zoom = 1, realZoom = false;
 let scanned = false, ready = false, lastReady = false, score = 0;
 let smoothCx = null, smoothCy = null, smoothBw = null, smoothBh = null;
-let lastGamma = null, lastAnalysis = null, rawCanvas = null, currentLook = 'natural', thumbURL = null;
+let lastGamma = null, lastBeta = null, lastAnalysis = null, rawCanvas = null, currentLook = 'natural', thumbURL = null;
+let guideMode = 'cuadro', lastMaxState = null, cameraReady = false;
+try{ if(localStorage.getItem('steel-mode') === 'max') guideMode = 'max'; }catch(e){}
 let toastTimer = 0;
 
 const LOOKS = {
+  auto:{label:'Auto', filter:'none', vignette:0.08, grain:0},
   natural:{label:'Natural', filter:'none', vignette:0.12, grain:0},
   golden:{label:'Golden Hour', filter:'sepia(.32) saturate(1.28) hue-rotate(-12deg) brightness(1.04) contrast(1.04)', vignette:0.3, grain:0.05},
   coast:{label:'Coast', filter:'saturate(1.32) contrast(1.08) hue-rotate(-8deg) brightness(1.02)', vignette:0.18, grain:0},
@@ -220,6 +260,7 @@ function setFrame(x, y, w, animate){
   const c = clampFrame(x, y, w);
   if (animate){ frameEl.classList.add('moving'); setTimeout(()=>frameEl.classList.remove('moving'), 560); }
   frameEl.style.left = c.x + 'px'; frameEl.style.top = c.y + 'px'; frameEl.style.width = c.w + 'px';
+  if (typeof placeMaxGuide === 'function') placeMaxGuide();
   return c;
 }
 function applyPreviewTransform(){
@@ -227,7 +268,7 @@ function applyPreviewTransform(){
   video.style.transform = (mirror ? 'scaleX(-1) ' : '') + 'scale(' + (realZoom ? 1 : zoom) + ')';
 }
 function stopStream(){
-  demoOn = false; cancelAnimationFrame(demoRAF);
+  demoOn = false; cameraReady = false; cancelAnimationFrame(demoRAF);
   if (stream){ stream.getTracks().forEach(t => { try{t.stop();}catch(e){} }); stream = null; }
   video.srcObject = null;
 }
@@ -235,12 +276,14 @@ async function useStream(s, demo){
   stopStream(); stream = s; isDemo = demo;
   video.srcObject = s; applyPreviewTransform();
   try{ await video.play(); }catch(e){}
+  cameraReady = true;
   startOverlay.hidden = true;
   scanned = false; ready = false; lastReady = false; score = 0;
   smoothCx = smoothCy = smoothBw = smoothBh = null;
   frameEl.classList.remove('ready'); frameEl.classList.add('moving');
   setTimeout(()=>frameEl.classList.remove('moving'), 560);
   setGuide('Apunta normal', 'Cuando te guste lo que ves, toca ✦ Escanear.', 0, false);
+  updateMaxGuide(null);
   setTimeout(analyzeNow, 350);
 }
 async function startReal(){
@@ -248,7 +291,7 @@ async function startReal(){
   try{
     const s = await navigator.mediaDevices.getUserMedia({
       audio:false,
-      video:{facingMode:{ideal:facing}, width:{ideal:1920}, height:{ideal:2560}}
+      video:{facingMode:{ideal:facing}, width:{ideal:3840}, height:{ideal:5120}, aspectRatio:{ideal:0.75}}
     });
     const track = s.getVideoTracks()[0];
     realZoom = false;
@@ -343,13 +386,98 @@ stage.addEventListener('pointerup', e => {
   setFrame(e.clientX - sr.left - fr.w/2, e.clientY - sr.top - fr.h/2, fr.w, true);
   analyzeNow();
 });
-window.addEventListener('deviceorientation', e => { if (e.gamma !== null && e.gamma !== undefined) lastGamma = e.gamma; });
+window.addEventListener('deviceorientation', e => {
+  if (e.gamma !== null && e.gamma !== undefined) lastGamma = e.gamma;
+  if (e.beta !== null && e.beta !== undefined) lastBeta = e.beta;
+});
 async function maybeRequestOrientation(){
   try{
     if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function'){
       await DeviceOrientationEvent.requestPermission();
     }
   }catch(e){}
+}
+/* modo Max: el mismo cuadro, más flechas para mover, acercar/alejar y girar el teléfono */
+function tiltValue(){
+  try{
+    const type = (screen.orientation && screen.orientation.type) || '';
+    if (type.indexOf('landscape') === 0) return lastBeta === null ? null : lastBeta - 90;
+  }catch(e){}
+  return lastGamma;
+}
+function placeMaxGuide(){
+  if (guideMode !== 'max' || maxGuide.hidden) return;
+  const fr = frameRect(), cw = stage.clientWidth || window.innerWidth, ch = stage.clientHeight || window.innerHeight;
+  const size = 58, gap = 10;
+  const cx = fr.x + fr.w / 2, cy = fr.y + fr.h / 2;
+  const clampX = x => Math.max(8, Math.min(x, Math.max(8, cw - size - 8)));
+  const clampY = y => Math.max(8, Math.min(y, Math.max(8, ch - size - 8)));
+  maxArrows.left.style.left = clampX(fr.x - size - gap) + 'px';
+  maxArrows.left.style.top = clampY(cy - size / 2) + 'px';
+  maxArrows.right.style.left = clampX(fr.x + fr.w + gap) + 'px';
+  maxArrows.right.style.top = clampY(cy - size / 2) + 'px';
+  maxArrows.up.style.left = clampX(cx - size / 2) + 'px';
+  maxArrows.up.style.top = clampY(fr.y - size - gap) + 'px';
+  maxArrows.down.style.left = clampX(cx - size / 2) + 'px';
+  maxArrows.down.style.top = clampY(fr.y + fr.h + gap) + 'px';
+  distanceBadge.style.left = cx + 'px'; distanceBadge.style.top = cy + 'px';
+  readyBadge.style.left = cx + 'px'; readyBadge.style.top = cy + 'px';
+  tiltBadge.style.left = cx + 'px';
+  tiltBadge.style.top = Math.max(72, fr.y - 52) + 'px';
+}
+function updateMaxGuide(state){
+  const show = guideMode === 'max' && cameraReady && startOverlay.hidden && $('editor').hidden;
+  maxGuide.hidden = !show;
+  Object.keys(maxArrows).forEach(k => maxArrows[k].classList.remove('show'));
+  distanceBadge.hidden = true; tiltBadge.hidden = true; readyBadge.hidden = true;
+  if (!show) return;
+  placeMaxGuide();
+  if (!state){
+    distanceBadge.hidden = false;
+    distanceSym.textContent = '✦';
+    distanceText.textContent = 'Toca ✦ Escanear';
+    placeMaxGuide();
+    return;
+  }
+  maxArrows.left.classList.toggle('show', !!state.left);
+  maxArrows.right.classList.toggle('show', !!state.right);
+  maxArrows.up.classList.toggle('show', !!state.up);
+  maxArrows.down.classList.toggle('show', !!state.down);
+  if (state.ready){
+    readyBadge.hidden = false;
+    placeMaxGuide();
+    return;
+  }
+  if (state.closer || state.farther){
+    distanceBadge.hidden = false;
+    distanceSym.textContent = state.closer ? '＋' : '－';
+    distanceText.textContent = state.closer ? 'Acércate' : 'Aléjate';
+  }
+  if (state.tilt){
+    tiltBadge.hidden = false;
+    tiltSym.textContent = state.tilt > 0 ? '⟲' : '⟳';
+  }
+  placeMaxGuide();
+}
+function setGuideMode(next, announce){
+  guideMode = next === 'max' ? 'max' : 'cuadro';
+  try{ localStorage.setItem('steel-mode', guideMode); }catch(e){}
+  modeCuadroBtn.classList.toggle('on', guideMode === 'cuadro');
+  modeMaxBtn.classList.toggle('on', guideMode === 'max');
+  modeCuadroBtn.setAttribute('aria-pressed', guideMode === 'cuadro' ? 'true' : 'false');
+  modeMaxBtn.setAttribute('aria-pressed', guideMode === 'max' ? 'true' : 'false');
+  if (guideMode === 'cuadro'){
+    maxGuide.hidden = true;
+    if (scanned) evaluate();
+  }else if (scanned){
+    evaluate();
+  }else{
+    updateMaxGuide(null);
+    if (cameraReady && startOverlay.hidden && $('editor').hidden){
+      setGuide('Modo Max', 'Toca ✦ Escanear y sigue las flechas hasta alinear el cuadro.', 0, false);
+    }
+  }
+  if (announce) toast(guideMode === 'max' ? 'Modo Max: cuadro + flechas' : 'Modo Cuadro: solo el cuadro');
 }
 /* on-device scene analysis: brightness, edges and the strongest subject area */
 const sample = document.createElement('canvas'); sample.getContext('2d', {willReadFrequently:true});
@@ -405,18 +533,19 @@ function analyzeNow(){
   evaluate();
 }
 function evaluate(){
-  if (!scanned){ setGuide('Apunta normal', 'Cuando te guste lo que ves, toca ✦ Escanear.', 0, false); shutter.classList.remove('ready'); return; }
+  if (!scanned){ setGuide('Apunta normal', 'Cuando te guste lo que ves, toca ✦ Escanear.', 0, false); shutter.classList.remove('ready'); updateMaxGuide(null); return; }
   const an = lastAnalysis; if (!an) return;
   const fr = frameRect(), subj = videoToStage(an.cx, an.cy), p = coverParts();
   const fcx = fr.x + fr.w / 2, fcy = fr.y + fr.h / 2;
   const dx = (subj.x - fcx) / fr.w, dy = (subj.y - fcy) / fr.h;
   const subjW = an.bw * p.vw * p.scale * p.z;
   const sizeRatio = subjW / fr.w;
-  const tiltBad = lastGamma !== null && Math.abs(lastGamma) > 6;
+  const tilt = tiltValue();
+  const tiltBad = tilt !== null && Math.abs(tilt) > 6;
   let pen = Math.min(45, (Math.abs(dx) + Math.abs(dy)) * 55);
   if (sizeRatio < .38) pen += Math.min(25, (.38 - sizeRatio) * 140);
   if (sizeRatio > .95) pen += Math.min(22, (sizeRatio - .95) * 120);
-  if (tiltBad) pen += Math.min(25, (Math.abs(lastGamma) - 4) * 3);
+  if (tiltBad) pen += Math.min(25, (Math.abs(tilt) - 4) * 3);
   if (an.mean < 60) pen += 16; else if (an.mean > 208) pen += 13;
   if (an.bright > .28) pen += 10;
   score = Math.max(0, Math.min(100, Math.round(100 - pen)));
@@ -437,6 +566,14 @@ function evaluate(){
   shutter.classList.toggle('ready', isReady);
   if (isReady && !lastReady && navigator.vibrate) navigator.vibrate(25);
   lastReady = isReady;
+  lastMaxState = {
+    left: dx < -.18, right: dx > .18,
+    up: dy < -.18, down: dy > .18,
+    closer: sizeRatio < .34, farther: sizeRatio > 1.02,
+    tilt: tiltBad ? Math.sign(tilt) : 0,
+    ready: isReady
+  };
+  updateMaxGuide(lastMaxState);
 }
 setInterval(analyzeNow, 450);
 scanBtn.addEventListener('click', () => {
@@ -469,7 +606,7 @@ function renderRaw(){
   let ex = Math.max(...pts.map(q => q.x)), ey = Math.max(...pts.map(q => q.y));
   sx = Math.max(0, sx); sy = Math.max(0, sy); ex = Math.min(vw, ex); ey = Math.min(vh, ey);
   const sw2 = Math.max(8, ex - sx), sh2 = Math.max(8, ey - sy);
-  const sf = Math.min(1, 2560 / Math.max(sw2, sh2));
+  const sf = 1;
   const out = document.createElement('canvas');
   out.width = Math.round(sw2 * sf); out.height = Math.round(sh2 * sf);
   const c = out.getContext('2d');
@@ -485,6 +622,55 @@ function noiseTile(){
     img.data[i] = img.data[i+1] = img.data[i+2] = v; img.data[i+3] = 255;
   }
   c.putImageData(img, 0, 0); return n;
+}
+function autoEnhance(src){
+  const out = document.createElement('canvas');
+  out.width = src.width; out.height = src.height;
+  const c = out.getContext('2d');
+  const sampleC = document.createElement('canvas');
+  const S = 144;
+  sampleC.width = S; sampleC.height = S;
+  const sc = sampleC.getContext('2d', {willReadFrequently:true});
+  sc.drawImage(src, 0, 0, S, S);
+  let data = null;
+  try{ data = sc.getImageData(0, 0, S, S).data; }catch(e){}
+  let gain = 1, contrast = 1.05, sat = 1.12;
+  if (data){
+    const vals = [];
+    let sum = 0;
+    for (let i = 0; i < data.length; i += 4){
+      const lum = .2126 * data[i] + .7152 * data[i+1] + .0722 * data[i+2];
+      vals.push(lum); sum += lum;
+    }
+    vals.sort((a, b) => a - b);
+    const mean = sum / vals.length;
+    const p05 = vals[Math.floor(vals.length * .05)] || 0;
+    const p95 = vals[Math.floor(vals.length * .95)] || 255;
+    gain = Math.max(.8, Math.min(1.32, 116 / Math.max(1, mean)));
+    if (p95 < 175) gain *= 1.07;
+    if (p05 > 72) gain *= .94;
+    gain = Math.max(.78, Math.min(1.38, gain));
+    contrast = (p95 - p05 < 120) ? 1.12 : 1.05;
+    if (mean > 182) contrast = .98;
+    sat = 1.12;
+  }
+  try{ c.filter = 'brightness(' + gain.toFixed(3) + ') contrast(' + contrast.toFixed(3) + ') saturate(' + sat.toFixed(3) + ')'; }catch(e){}
+  c.drawImage(src, 0, 0);
+  try{ c.filter = 'none'; }catch(e){}
+  try{
+    const copy = document.createElement('canvas');
+    copy.width = out.width; copy.height = out.height;
+    copy.getContext('2d').drawImage(out, 0, 0);
+    c.globalCompositeOperation = 'overlay';
+    c.globalAlpha = .14;
+    c.drawImage(copy, -1, 0);
+    c.drawImage(copy, 1, 0);
+    c.drawImage(copy, 0, -1);
+    c.drawImage(copy, 0, 1);
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = 'source-over';
+  }catch(e){}
+  return out;
 }
 function renderLook(lookKey, maxDim){
   const look = LOOKS[lookKey] || LOOKS.natural;
@@ -528,16 +714,17 @@ function buildLooks(){
 }
 function renderPreview(){
   if (!rawCanvas) return;
-  $('photoImg').src = renderLook(currentLook, 1200).toDataURL('image/jpeg', .9);
+  $('photoImg').src = renderLook(currentLook, 1400).toDataURL('image/jpeg', .92);
 }
 function showEditor(){
+  maxGuide.hidden = true;
   $('editor').hidden = false; buildLooks(); renderPreview();
 }
 function capture(){
   if (!startOverlay.hidden){ toast('Primero abre la cámara'); return; }
   if (video.readyState < 2 || !video.videoWidth){ toast('La cámara todavía no está lista'); return; }
-  rawCanvas = renderRaw(); currentLook = 'natural';
-  const thumb = renderLook('natural', 300).toDataURL('image/jpeg', .85);
+  rawCanvas = autoEnhance(renderRaw()); currentLook = 'auto';
+  const thumb = renderLook('auto', 300).toDataURL('image/jpeg', .88);
   if (thumbURL) URL.revokeObjectURL(thumbURL);
   thumbURL = thumb;
   $('thumbBall').innerHTML = '<img src="' + thumb + '" alt="">';
@@ -549,10 +736,11 @@ $('againBtn').addEventListener('click', () => {
   $('editor').hidden = true; scanned = false; ready = false; lastReady = false;
   shutter.classList.remove('ready');
   setGuide('Apunta normal', 'Cuando te guste lo que ves, toca ✦ Escanear.', 0, false);
+  updateMaxGuide(null);
 });
 $('downloadBtn').addEventListener('click', () => {
   if (!rawCanvas) return;
-  renderLook(currentLook, 2560).toBlob(blob => {
+  renderLook(currentLook, 10000).toBlob(blob => {
     if (!blob){ toast('No pude preparar tu foto'); return; }
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -560,12 +748,14 @@ $('downloadBtn').addEventListener('click', () => {
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
     toast('Tu foto se guardó en tu teléfono');
-  }, 'image/jpeg', .92);
+  }, 'image/jpeg', .95);
 });
 $('thumbBtn').addEventListener('click', () => {
   if (rawCanvas) showEditor(); else toast('Todavía no tienes foto. Dispara una primero.');
 });
 /* controls */
+modeCuadroBtn.addEventListener('click', () => setGuideMode('cuadro', true));
+modeMaxBtn.addEventListener('click', () => setGuideMode('max', true));
 $('gridBtn').addEventListener('click', e => {
   $('grid').classList.toggle('on'); e.currentTarget.classList.toggle('on');
 });
@@ -598,6 +788,9 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')){
 }
 requestAnimationFrame(() => {
   setFrame(stage.clientWidth * .14, stage.clientHeight * .13, stage.clientWidth * .72, false);
+  setGuideMode(guideMode, false);
+  maybeRequestOrientation();
+  startReal();
 });
 </script>
 </body>
