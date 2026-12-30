@@ -669,7 +669,7 @@ function analyzeNow(){
     }
   }
   bestScoreNow=best?best.score:0;
-  const uniform = !!best && best.fillX>1.12 && best.fillY>1.12;
+  const uniform = !!best && best.coverage>0.55;
   const gateOK = exposureOK && !!best && !uniform;
   if(best){
     if(lastCandidate && Math.hypot(best.cx-lastCandidate.cx,best.cy-lastCandidate.cy)<0.08 && Math.abs(best.nw-lastCandidate.nw)<0.14) stableCount++;
