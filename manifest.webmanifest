@@ -1,7 +1,7 @@
 {
   "name": "steel",
   "short_name": "steel",
-  "description": "Apunta, toca Escanear, sigue la flecha y dispara. Tus fotos quedan en Mis fotos.",
+  "description": "Apunta: steel encuadra sola tu foto y disparas. Tus fotos quedan en Mis fotos.",
   "lang": "es",
   "start_url": ".",
   "scope": "./",

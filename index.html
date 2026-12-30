@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>steel — tu foto perfecta</title>
-<meta name="description" content="steel: apunta, escanea y dispara. Una guía en tu teléfono para salir con la foto perfecta.">
+<meta name="description" content="steel: apunta y encuadra sola tu foto. Una guía en tu teléfono para salir con la foto perfecta.">
 <meta name="theme-color" content="#c13584">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png" sizes="192x192" type="image/png">
@@ -119,18 +119,6 @@
   @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
   [hidden]{display:none!important}
-  #stepCard{position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);left:50%;transform:translateX(-50%);z-index:11;
-    display:flex;align-items:center;justify-content:center;width:min(88%,360px);padding:11px 18px;border-radius:99px;
-    background:rgba(8,6,16,.72);border:1.5px solid rgba(255,255,255,.4);backdrop-filter:blur(10px);
-    box-shadow:0 10px 28px rgba(0,0,0,.5);font-size:19px;font-weight:800;line-height:1.25;text-align:center;pointer-events:none}
-  #stepCard.ready{border-color:#2ee6a8;color:#b9ffe2}
-  .mode{min-width:0;flex:1;height:54px;display:flex;align-items:center;justify-content:center;font-size:16px}
-  #scanBtn.bigScan{width:100%;height:56px;border-radius:99px;font-size:19px;font-weight:900;letter-spacing:.2px;
-    display:flex;align-items:center;justify-content:center;gap:9px;margin:0 0 10px;
-    background:linear-gradient(135deg,#4c3fd6,#c13584 45%,#fd1d1d 75%,#fcaf45);box-shadow:0 10px 26px rgba(193,53,132,.5)}
-  #scanBtn.bigScan.scanning{animation:pulse .7s ease-in-out infinite}
-  #scanBtn .ball{background:none;box-shadow:none;width:auto;height:auto;font-size:23px}
-  #scanBtn .lbl{font-size:inherit}
   #actions{gap:8px}
   .sidebtn{width:78px;font-size:12.5px}
   .sidebtn .ball{position:relative;width:62px;height:62px;font-size:27px}
@@ -171,6 +159,18 @@
   .edActions{display:flex;gap:12px;padding:14px 14px calc(env(safe-area-inset-bottom,0px) + 18px);margin-top:auto}
   .edActions .edbtn{flex:1;height:58px;font-size:17px;display:flex;align-items:center;justify-content:center}
   #singleArrow{width:66px;height:66px;font-size:38px}
+  /* steel v5: el cuadrado solo sale cuando hay un buen encuadre, switch arriba a la derecha */
+  #frame{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .3s ease,visibility .3s}
+  #frame.show{opacity:1;visibility:visible}
+  #frame.tracking{transition:left .35s ease,top .35s ease,width .35s ease,opacity .3s ease,visibility .3s}
+  #topSwitch{position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);right:12px;z-index:12;display:flex;
+    background:rgba(8,6,16,.62);border:1.5px solid rgba(255,255,255,.35);border-radius:99px;padding:3px;
+    backdrop-filter:blur(10px);box-shadow:0 8px 22px rgba(0,0,0,.4)}
+  .topmode{min-width:66px;height:38px;padding:0 14px;border-radius:99px;font-weight:800;font-size:14px;color:#fff}
+  .topmode.on{background:#fff;color:#14101c}
+  .sidebtn{width:88px;font-size:13px}
+  .sidebtn .ball{width:76px;height:76px;font-size:36px}
+  #singleArrow{width:72px;height:72px;font-size:42px}
 </style>
 </head>
 <body>
@@ -179,22 +179,20 @@
     <video id="video" playsinline autoplay muted></video>
     <div id="frame" aria-hidden="true"><span class="box"></span><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i></div>
     <div id="maxGuide" hidden aria-hidden="true"><div id="singleArrow" class="maxArrow">➡</div></div>
-    <div id="stepCard" role="status"><span id="stepText">Abriendo cámara…</span></div>
+    <div id="topSwitch" role="group" aria-label="Modo de guía">
+      <button id="modeNormal" class="topmode on">Normal</button>
+      <button id="modeMax" class="topmode">Max</button>
+    </div>
     <div id="startOverlay" hidden>
       <img src="./icon-512.png" alt="Logo de steel">
       <h1>steel</h1>
-      <p>Apunta, toca ✦ y sigue la flecha.</p>
+      <p>Apunta y steel encuadra sola tu foto.</p>
       <div id="startMsg"></div>
       <button id="startBtn" class="bigbtn">Abrir cámara</button>
       <button id="demoBtn" class="ghostbtn">Probar sin cámara</button>
       <p class="privacy">Tus fotos se quedan en tu teléfono.</p>
     </div>
     <div id="bottom">
-      <button id="scanBtn" class="bigScan"><span class="ball">✦</span><span class="lbl" id="scanLbl">Escanear</span></button>
-      <div id="modes" role="group" aria-label="Cómo te guío">
-        <button id="modeCuadro" class="mode on">▢ Cuadro</button>
-        <button id="modeMax" class="mode">🧭 Max</button>
-      </div>
       <div id="actions">
         <button id="galleryBtn" class="sidebtn" aria-label="Ver mis fotos"><span class="ball" id="galleryBall">🖼<span id="galleryCount" hidden>0</span></span><span>Mis fotos</span></button>
         <button id="shutter" aria-label="Tomar la foto"></button>
@@ -241,16 +239,18 @@
 <script>
 const $ = id => document.getElementById(id);
 const stage = $('cameraView'), video = $('video'), frameEl = $('frame');
-const stepCard = $('stepCard'), stepText = $('stepText');
-const shutter = $('shutter'), scanBtn = $('scanBtn'), startOverlay = $('startOverlay');
-const maxGuide = $('maxGuide'), modeCuadroBtn = $('modeCuadro'), modeMaxBtn = $('modeMax');
+const shutter = $('shutter'), startOverlay = $('startOverlay');
+const maxGuide = $('maxGuide'), modeNormalBtn = $('modeNormal'), modeMaxBtn = $('modeMax');
 const singleArrow = $('singleArrow');
 let stream = null, demoStream = null, demoCanvas = null, demoCtx = null, demoRAF = 0, demoOn = false;
 let facing = 'environment', isDemo = false, zoom = 1, realZoom = false;
-let scanned = false, ready = false, lastReady = false, score = 0;
+let ready = false, lastReady = false, score = 0;
+let locked = false, lockRectVideo = null, lockZoom = 1, lostCount = 0, stableCount = 0, readyStreak = 0;
+let zoomNX = .5, zoomNY = .5, zoomTargetZ = 1, zoomTargetNX = .5, zoomTargetNY = .5;
+let lastCandidate = null, bestScoreNow = 0;
 let smoothCx = null, smoothCy = null, smoothBw = null, smoothBh = null;
 let lastGamma = null, lastBeta = null, lastAnalysis = null, rawCanvas = null, currentLook = 'natural', thumbURL = null;
-let guideMode = 'cuadro', lastMaxState = null, cameraReady = false;
+let guideMode = 'normal', lastMaxState = null, cameraReady = false;
 try{ if(localStorage.getItem('steel-mode') === 'max') guideMode = 'max'; }catch(e){}
 let toastTimer = 0;
 
@@ -269,34 +269,34 @@ function toast(msg){
   clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove('show'), 2400);
 }
 function setGuide(title, text, sc, isReady){
-  let msg;
-  if (isReady) msg = '✓ ¡Ahí está!';
-  else if (title === 'Escaneando tu escena…') msg = 'Buscando…';
-  else if (scanned) msg = text || title;
-  else msg = '📷 Apunta';
-  stepText.textContent = msg;
-  stepCard.classList.toggle('ready', !!isReady);
   frameEl.classList.toggle('ready', !!isReady);
 }
+
 function coverParts(){
   const cw = stage.clientWidth, ch = stage.clientHeight;
   const vw = video.videoWidth || 720, vh = video.videoHeight || 960;
   const scale = Math.max(cw / vw, ch / vh);
-  return {cw, ch, vw, vh, scale, offX:(cw - vw*scale)/2, offY:(ch - vh*scale)/2,
-          cx:cw/2, cy:ch/2, z:(realZoom ? 1 : zoom), mirror:(facing==='user' && !isDemo)};
+  const offX = (cw - vw*scale)/2, offY = (ch - vh*scale)/2;
+  const cx = cw/2, cy = ch/2;
+  const mirror = (facing === 'user' && !isDemo);
+  let zbx = offX + zoomNX * vw * scale;
+  const zby = offY + zoomNY * vh * scale;
+  if (mirror) zbx = 2*cx - zbx;
+  return {cw, ch, vw, vh, scale, offX, offY, cx, cy, z:(realZoom ? 1 : zoom), zbx, zby, mirror};
 }
 function stageToVideo(x, y){
-  const p = coverParts();
-  let lx = p.cx + (x - p.cx) / p.z, ly = p.cy + (y - p.cy) / p.z;
-  if (p.mirror) lx = p.cx + (p.cx - lx);
+  const p = coverParts(), z = p.z || 1;
+  let lx = p.zbx + (x - p.zbx) / z, ly = p.zby + (y - p.zby) / z;
+  if (p.mirror) lx = 2*p.cx - lx;
   return {x:(lx - p.offX) / p.scale, y:(ly - p.offY) / p.scale};
 }
 function videoToStage(nx, ny){
   const p = coverParts();
   let lx = p.offX + nx * p.vw * p.scale, ly = p.offY + ny * p.vh * p.scale;
-  if (p.mirror) lx = p.cx + (p.cx - lx);
-  return {x:p.cx + (lx - p.cx) * p.z, y:p.cy + (ly - p.cy) * p.z};
+  if (p.mirror) lx = 2*p.cx - lx;
+  return {x:p.zbx + (lx - p.zbx) * p.z, y:p.zby + (ly - p.zby) * p.z};
 }
+
 function frameRect(){
   const sr = stage.getBoundingClientRect(), fr = frameEl.getBoundingClientRect();
   return {x:fr.left - sr.left, y:fr.top - sr.top, w:fr.width, h:fr.height};
@@ -320,9 +320,11 @@ function setFrame(x, y, w, animate){
   return c;
 }
 function applyPreviewTransform(){
-  const mirror = facing === 'user' && !isDemo;
-  video.style.transform = (mirror ? 'scaleX(-1) ' : '') + 'scale(' + (realZoom ? 1 : zoom) + ')';
+  const p = coverParts(), z = p.z || 1;
+  const tx = (p.zbx - p.cx) * (1 - z), ty = (p.zby - p.cy) * (1 - z);
+  video.style.transform = 'translate(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px) ' + (p.mirror ? 'scaleX(-1) ' : '') + 'scale(' + z + ')';
 }
+
 function stopStream(){
   demoOn = false; cameraReady = false; cancelAnimationFrame(demoRAF);
   if (stream){ stream.getTracks().forEach(t => { try{t.stop();}catch(e){} }); stream = null; }
@@ -334,11 +336,11 @@ async function useStream(s, demo){
   try{ await video.play(); }catch(e){}
   cameraReady = true;
   startOverlay.hidden = true;
-  scanned = false; ready = false; lastReady = false; score = 0;
+  ready = false; lastReady = false; score = 0; readyStreak = 0; bestScoreNow = 0;
   smoothCx = smoothCy = smoothBw = smoothBh = null;
-  frameEl.classList.remove('ready'); frameEl.classList.add('moving');
+  unlockSteel();
+  zoom = 1; zoomNX = .5; zoomNY = .5; applyPreviewTransform();
   setTimeout(()=>frameEl.classList.remove('moving'), 560);
-  setGuide('Apunta normal', 'Cuando te guste lo que ves, toca Escanear.', 0, false);
   updateMaxGuide(null);
   setTimeout(analyzeNow, 350);
 }
@@ -427,7 +429,7 @@ async function startDemo(){
   demoOn = true; drawDemo(performance.now());
   demoStream = demoCanvas.captureStream(20);
   await useStream(demoStream, true);
-  toast('Demo sin cámara: prueba escanear y disparar');
+  toast('Demo sin cámara: apunta y dispara');
 }
 /* frame drag + tap-to-place */
 let dragInfo = null;
@@ -442,18 +444,6 @@ frameEl.addEventListener('pointermove', e => {
   setFrame(e.clientX - sr.left - dragInfo.dx, e.clientY - sr.top - dragInfo.dy, dragInfo.w, false);
 });
 ['pointerup','pointercancel'].forEach(ev => frameEl.addEventListener(ev, () => { dragInfo = null; analyzeNow(); }));
-let tapInfo = null;
-stage.addEventListener('pointerdown', e => { tapInfo = {t:Date.now(), x:e.clientX, y:e.clientY}; });
-stage.addEventListener('pointerup', e => {
-  if (!tapInfo || startOverlay.hidden === false || !$('editor').hidden) return;
-  if (e.target.closest('button')) return;
-  const dt = Date.now() - tapInfo.t, dist = Math.hypot(e.clientX - tapInfo.x, e.clientY - tapInfo.y);
-  tapInfo = null;
-  if (dt > 300 || dist > 10) return;
-  const sr = stage.getBoundingClientRect(), fr = frameRect();
-  setFrame(e.clientX - sr.left - fr.w/2, e.clientY - sr.top - fr.h/2, fr.w, true);
-  analyzeNow();
-});
 window.addEventListener('deviceorientation', e => {
   if (e.gamma !== null && e.gamma !== undefined) lastGamma = e.gamma;
   if (e.beta !== null && e.beta !== undefined) lastBeta = e.beta;
@@ -475,7 +465,7 @@ function tiltValue(){
 }
 function placeMaxGuide(){
   if (guideMode !== 'max' || maxGuide.hidden || !singleArrow.classList.contains('show')) return;
-  const fr = frameRect(), size = 66, gap = 8;
+  const fr = frameRect(), size = 72, gap = 8;
   const cx = fr.x + fr.w / 2, cy = fr.y + fr.h / 2;
   let x = cx - size / 2, y = cy - size / 2;
   const dir = singleArrow.dataset.dir || '';
@@ -489,7 +479,7 @@ function placeMaxGuide(){
   singleArrow.style.left = x + 'px'; singleArrow.style.top = y + 'px';
 }
 function updateMaxGuide(state){
-  const show = guideMode === 'max' && cameraReady && startOverlay.hidden && $('editor').hidden && $('galleryView').hidden && $('photoView').hidden;
+  const show = guideMode === 'max' && cameraReady && locked && frameEl.classList.contains('show') && startOverlay.hidden && $('editor').hidden && $('galleryView').hidden && $('photoView').hidden;
   maxGuide.hidden = !show;
   singleArrow.classList.remove('show');
   if (!show || !state || state.ready) return;
@@ -505,27 +495,54 @@ function updateMaxGuide(state){
 }
 
 function setGuideMode(next, announce){
-  guideMode = next === 'max' ? 'max' : 'cuadro';
+  guideMode = next === 'max' ? 'max' : 'normal';
   try{ localStorage.setItem('steel-mode', guideMode); }catch(e){}
-  modeCuadroBtn.classList.toggle('on', guideMode === 'cuadro');
+  modeNormalBtn.classList.toggle('on', guideMode === 'normal');
   modeMaxBtn.classList.toggle('on', guideMode === 'max');
-  modeCuadroBtn.setAttribute('aria-pressed', guideMode === 'cuadro' ? 'true' : 'false');
+  modeNormalBtn.setAttribute('aria-pressed', guideMode === 'normal' ? 'true' : 'false');
   modeMaxBtn.setAttribute('aria-pressed', guideMode === 'max' ? 'true' : 'false');
-  if (guideMode === 'cuadro'){
-    maxGuide.hidden = true;
-    if (scanned) evaluate();
-  }else if (scanned){
-    evaluate();
-  }else{
-    updateMaxGuide(null);
-    if (cameraReady && startOverlay.hidden && $('editor').hidden){
-      setGuide('Modo Max', 'Toca ✦ Escanear y sigue las flechas hasta alinear el cuadro.', 0, false);
-    }
-  }
-  if (announce) toast(guideMode === 'max' ? 'Max 🧭' : 'Cuadro ▢');
+  if (guideMode === 'normal'){ maxGuide.hidden = true; }
+  else if (locked){ evaluate(); }
+  else { updateMaxGuide(null); }
+  if (announce) toast(guideMode === 'max' ? 'Max 🧭' : 'Normal ▢');
 }
-/* on-device scene analysis: brightness, edges and the strongest subject area */
+/* análisis continuo: busca un encuadre con sujeto real y sostenido; si no lo hay, no pone el cuadrado */
 const sample = document.createElement('canvas'); sample.getContext('2d', {willReadFrequently:true});
+let lockFrameStage = null;
+function clamp01(v){ return Math.max(0, Math.min(1, v)); }
+function unlockSteel(){
+  locked = false; lockRectVideo = null; lockFrameStage = null; lostCount = 0; stableCount = 0;
+  lastCandidate = null; ready = false; readyStreak = 0; lastReady = false;
+  shutter.classList.remove('ready'); frameEl.classList.remove('show','ready','tracking');
+  zoomTargetZ = 1; zoomTargetNX = .5; zoomTargetNY = .5;
+  updateMaxGuide(null);
+}
+function lockSteel(cand){
+  locked = true; lostCount = 0;
+  lockRectVideo = {nx:cand.nx, ny:cand.ny, nw:cand.nw, nh:cand.nh};
+  const fill = Math.max(.18, Math.min(1.2, cand.fill));
+  lockZoom = Math.max(1, Math.min(1.6, .58 / fill));
+  zoomTargetZ = lockZoom; zoomTargetNX = cand.nx + cand.nw/2; zoomTargetNY = cand.ny + cand.nh/2;
+  const a = videoToStage(lockRectVideo.nx, lockRectVideo.ny);
+  const b = videoToStage(lockRectVideo.nx + lockRectVideo.nw, lockRectVideo.ny + lockRectVideo.nh);
+  const x = Math.min(a.x,b.x), y = Math.min(a.y,b.y), w = Math.abs(b.x-a.x);
+  lockFrameStage = {x, y, w};
+  frameEl.classList.add('show','tracking');
+  setFrame(x, y, w, true);
+}
+let zoomLoopOn = false;
+function tickZoomLoop(){
+  if (zoomLoopOn) return; zoomLoopOn = true;
+  const step = () => {
+    requestAnimationFrame(step);
+    if (!cameraReady || !startOverlay.hidden || !$('editor').hidden) return;
+    const dz = zoomTargetZ - zoom, dx = zoomTargetNX - zoomNX, dy = zoomTargetNY - zoomNY;
+    if (Math.abs(dz) < .0005 && Math.abs(dx) < .0005 && Math.abs(dy) < .0005) return;
+    zoom += dz * .10; zoomNX += dx * .12; zoomNY += dy * .12;
+    applyPreviewTransform();
+  };
+  requestAnimationFrame(step);
+}
 function analyzeNow(){
   if (!startOverlay.hidden || !$('editor').hidden) return;
   if (video.readyState < 2 || !video.videoWidth) return;
@@ -538,110 +555,166 @@ function analyzeNow(){
   c.drawImage(video, 0, 0, sw, sh); c.restore();
   let data;
   try{ data = c.getImageData(0, 0, sw, sh).data; }catch(e){ return; }
-  const lum = new Float32Array(sw * sh), edge = new Float32Array(sw * sh);
+  const n = sw*sh;
+  const lum = new Float32Array(n), subj = new Float32Array(n), mask = new Float32Array(n), edge = new Float32Array(n);
   let sum = 0, dark = 0, bright = 0;
-  for (let i = 0; i < sw * sh; i++){
-    const r = data[i*4], g = data[i*4+1], b = data[i*4+2];
-    lum[i] = .2126*r + .7152*g + .0722*b; sum += lum[i];
-    if (lum[i] < 20) dark++; if (lum[i] > 235) bright++;
+  for (let i=0;i<n;i++){
+    const r=data[i*4], g=data[i*4+1], b=data[i*4+2];
+    const L=.2126*r+.7152*g+.0722*b; lum[i]=L; sum+=L;
+    if (L<20) dark++; if (L>235) bright++;
+    const mx=Math.max(r,g,b), mn=Math.min(r,g,b);
+    const satN=(mx-mn)/255;
+    const satW=satN>0.16?Math.min(1,(satN-0.16)*2.2):0;
+    let skinW=0;
+    if (r>75 && g>38 && b>18 && r>g+12 && r>b+28 && (r-g)<85) skinW=1;
+    subj[i]=0.30*satW + 0.9*skinW; mask[i]=0;
   }
-  let meanEdge = 0, maxEdge = 0;
-  for (let y = 1; y < sh - 1; y++) for (let x = 1; x < sw - 1; x++){
-    const i = y * sw + x;
-    const e = Math.abs(lum[i+1] - lum[i-1]) + Math.abs(lum[i+sw] - lum[i-sw]);
-    edge[i] = e; meanEdge += e; if (e > maxEdge) maxEdge = e;
+  for (let y=1;y<sh-1;y++) for(let x=1;x<sw-1;x++){
+    const i=y*sw+x;
+    const e=Math.abs(lum[i+1]-lum[i-1])+Math.abs(lum[i+sw]-lum[i-sw]);
+    edge[i]=e;
+    subj[i]+=0.65*Math.min(1,e/150);
+    mask[i]=subj[i]>0.30?1:0;
   }
-  meanEdge /= (sw * sh);
-  let wsum = 0, wx = 0, wy = 0;
-  const thr = Math.max(maxEdge * .5, meanEdge * 3, 18);
-  let bx0 = sw, by0 = sh, bx1 = -1, by1 = -1;
-  for (let y = 1; y < sh - 1; y++) for (let x = 1; x < sw - 1; x++){
-    const i = y * sw + x, w = edge[i] * edge[i];
-    wsum += w; wx += (x / (sw - 1)) * w; wy += (y / (sh - 1)) * w;
-    if (edge[i] > thr){ if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; }
+  const W=sw+1;
+  function II(fn){
+    const ii=new Float32Array(W*(sh+1));
+    for(let y=0;y<sh;y++){
+      let row=0;
+      for(let x=0;x<sw;x++){
+        row+=fn(x,y);
+        ii[(y+1)*W+(x+1)]=ii[y*W+(x+1)]+row;
+      }
+    }
+    return ii;
   }
-  if (!wsum) return;
-  let pcx = wx / wsum, pcy = wy / wsum, pbw = .42, pbh = .42;
-  if (bx1 >= bx0){
-    pbw = (bx1 - bx0 + 1) / sw; pbh = (by1 - by0 + 1) / sh;
-    pcx = ((bx0 + bx1) / 2) / (sw - 1); pcy = ((by0 + by1) / 2) / (sh - 1);
+  const iiS=II((x,y)=>subj[y*sw+x]);
+  const iiM=II((x,y)=>mask[y*sw+x]);
+  const iiX=II((x,y)=>(x+.5)*subj[y*sw+x]);
+  const iiY=II((x,y)=>(y+.5)*subj[y*sw+x]);
+  const iiX2=II((x,y)=>(x+.5)*(x+.5)*subj[y*sw+x]);
+  const iiY2=II((x,y)=>(y+.5)*(y+.5)*subj[y*sw+x]);
+  const iiL=II((x,y)=>lum[y*sw+x]);
+  const iiB=II((x,y)=>lum[y*sw+x]>235?1:0);
+  const iiD=II((x,y)=>lum[y*sw+x]<35?1:0);
+  function rs(ii,x0,y0,x1,y1){
+    x0=Math.max(0,Math.min(sw,x0)); x1=Math.max(0,Math.min(sw,x1));
+    y0=Math.max(0,Math.min(sh,y0)); y1=Math.max(0,Math.min(sh,y1));
+    if(x1<=x0||y1<=y0) return 0;
+    return ii[y1*W+x1]-ii[y0*W+x1]-ii[y1*W+x0]+ii[y0*W+x0];
   }
-  const mirror = facing === 'user' && !isDemo;
-  const rcx = mirror ? 1 - pcx : pcx;
-  const a = .45;
-  smoothCx = smoothCx === null ? rcx : smoothCx + (rcx - smoothCx) * a;
-  smoothCy = smoothCy === null ? pcy : smoothCy + (pcy - smoothCy) * a;
-  smoothBw = smoothBw === null ? pbw : smoothBw + (pbw - smoothBw) * a;
-  smoothBh = smoothBh === null ? pbh : smoothBh + (pbh - smoothBh) * a;
-  lastAnalysis = {cx:smoothCx, cy:smoothCy, bw:smoothBw, bh:smoothBh,
-    mean: sum / (sw * sh), dark: dark / (sw * sh), bright: bright / (sw * sh)};
+  const totalS=rs(iiS,0,0,sw,sh);
+  const mean=sum/n, darkF=dark/n, brightF=bright/n;
+  let gCx=.5,gCy=.5,gSpreadX=0,gSpreadY=0;
+  if(totalS>0){
+    const mxp=rs(iiX,0,0,sw,sh)/totalS, myp=rs(iiY,0,0,sw,sh)/totalS;
+    const vx=Math.max(0,rs(iiX2,0,0,sw,sh)/totalS-mxp*mxp);
+    const vy=Math.max(0,rs(iiY2,0,0,sw,sh)/totalS-myp*myp);
+    gCx=mxp/sw; gCy=myp/sh; gSpreadX=4*Math.sqrt(vx)/sw; gSpreadY=4*Math.sqrt(vy)/sh;
+  }
+  const mirror=(facing==='user'&&!isDemo);
+  const rcx=mirror?1-gCx:gCx;
+  const aSm=.45;
+  smoothCx=smoothCx===null?rcx:smoothCx+(rcx-smoothCx)*aSm;
+  smoothCy=smoothCy===null?gCy:smoothCy+(gCy-smoothCy)*aSm;
+  smoothBw=smoothBw===null?gSpreadX:smoothBw+(gSpreadX-smoothBw)*aSm;
+  smoothBh=smoothBh===null?gSpreadY:smoothBh+(gSpreadY-smoothBh)*aSm;
+  const exposureOK = mean>38 && mean<222 && brightF<0.42 && darkF<0.55;
+  const distinct = gSpreadX>0.10 && gSpreadX<0.94 && gSpreadY>0.08 && gSpreadY<0.96;
+  const thirds=[[1/3,1/3],[2/3,1/3],[1/3,2/3],[2/3,2/3],[.5,.55]];
+  let best=null;
+  const widths=[.64,.76,.88], cxs=[.34,.5,.66], cys=[.38,.5,.62];
+  for(const wf of widths){
+    const wN=wf, hN=wf*(vw/vh)*(4/3);
+    if(hN>0.96) continue;
+    for(const cxN of cxs) for(const cyN of cys){
+      const x0=Math.round((cxN-wN/2)*sw), x1=Math.round((cxN+wN/2)*sw);
+      const y0=Math.round((cyN-hN/2)*sh), y1=Math.round((cyN+hN/2)*sh);
+      if(x1-x0<10||y1-y0<10||x0<0||y0<0||x1>sw||y1>sh) continue;
+      const area=(x1-x0)*(y1-y0);
+      const sSum=rs(iiS,x0,y0,x1,y1);
+      if(sSum<=0) continue;
+      const density=sSum/area;
+      const coverage=rs(iiM,x0,y0,x1,y1)/area;
+      const mxp=rs(iiX,x0,y0,x1,y1)/sSum, myp=rs(iiY,x0,y0,x1,y1)/sSum;
+      const vx=Math.max(0,rs(iiX2,x0,y0,x1,y1)/sSum-mxp*mxp);
+      const vy=Math.max(0,rs(iiY2,x0,y0,x1,y1)/sSum-myp*myp);
+      const fillX=4*Math.sqrt(vx)/Math.max(1,(x1-x0));
+      const fillY=4*Math.sqrt(vy)/Math.max(1,(y1-y0));
+      const fill=(fillX+fillY)/2;
+      const cenX=mxp/sw, cenY=myp/sh;
+      let td=9; for(const t of thirds){ const d=Math.hypot(cenX-t[0],cenY-t[1]); if(d<td) td=d; }
+      const meanIn=rs(iiL,x0,y0,x1,y1)/area;
+      const brightIn=rs(iiB,x0,y0,x1,y1)/area;
+      const darkIn=rs(iiD,x0,y0,x1,y1)/area;
+      const inset=4;
+      const innerS=rs(iiS,x0+inset,y0+inset,x1-inset,y1-inset);
+      const innerArea=Math.max(1,(x1-x0-2*inset)*(y1-y0-2*inset));
+      const ringDensity=Math.max(0,(sSum-innerS))/Math.max(1,area-innerArea);
+      const ringRatio=ringDensity/Math.max(density,0.01);
+      let sc=0;
+      sc+=20*clamp01(density/0.22);
+      sc+=16*clamp01(coverage/0.38);
+      sc+=16*(1-clamp01(Math.abs(fill-0.55)/0.55));
+      sc+=20*(1-clamp01(td/0.42));
+      let expSc=14;
+      if(meanIn<70) expSc*=Math.max(0,1-(70-meanIn)/70);
+      else if(meanIn>200) expSc*=Math.max(0,1-(meanIn-200)/55);
+      sc+=expSc;
+      sc-=Math.min(18, clamp01((ringRatio-1.15)/1.6)*12 + clamp01((brightIn-0.20)/0.4)*18 + clamp01((darkIn-0.35)/0.4)*10);
+      sc=Math.max(0,Math.min(100,sc));
+      const nxD=x0/sw, ny=y0/sh, nw=(x1-x0)/sw, nh=(y1-y0)/sh;
+      const nx=mirror?1-(nxD+nw):nxD;
+      const cand={nx,ny,nw,nh,cx:nx+nw/2,cy:ny+nh/2,score:sc,density,coverage,fill,thirdsDist:td,meanIn,ringRatio,brightIn,darkIn};
+      if(!best||cand.score>best.score) best=cand;
+    }
+  }
+  bestScoreNow=best?best.score:0;
+  const gateOK = exposureOK && distinct && !!best;
+  if(best){
+    if(lastCandidate && Math.hypot(best.cx-lastCandidate.cx,best.cy-lastCandidate.cy)<0.08 && Math.abs(best.nw-lastCandidate.nw)<0.14) stableCount++;
+    else stableCount=1;
+    lastCandidate=best;
+  } else { stableCount=0; lastCandidate=null; }
+  if(locked && lockRectVideo){
+    const lockCx=lockRectVideo.nx+lockRectVideo.nw/2, lockCy=lockRectVideo.ny+lockRectVideo.nh/2;
+    const moved = best && Math.hypot(best.cx-lockCx,best.cy-lockCy)>0.30;
+    if((!gateOK && bestScoreNow<48) || moved) lostCount++; else lostCount=0;
+    if(lostCount>=3) unlockSteel();
+  } else if(gateOK && best && best.score>=62 && stableCount>=3){
+    lockSteel(best);
+  }
+  lastAnalysis={cx:smoothCx,cy:smoothCy,bw:smoothBw,bh:smoothBh,mean,dark:darkF,bright:brightF};
+  window.__steelDebug={locked,ready,score:Math.round(bestScoreNow),stableCount,zoom:+zoom.toFixed(3),zoomTargetZ:+zoomTargetZ.toFixed(3),mode:guideMode,frameShown:frameEl.classList.contains('show'),lockRect:lockRectVideo,best:best?{score:Math.round(best.score),density:+best.density.toFixed(3),coverage:+best.coverage.toFixed(3),fill:+best.fill.toFixed(2),thirds:+best.thirdsDist.toFixed(2),meanIn:Math.round(best.meanIn),ring:+best.ringRatio.toFixed(2),bright:+best.brightIn.toFixed(2),cx:+best.cx.toFixed(2),cy:+best.cy.toFixed(2),nw:+best.nw.toFixed(2)}:null,global:{mean:Math.round(mean),bright:+brightF.toFixed(2),dark:+darkF.toFixed(2),spreadX:+gSpreadX.toFixed(2),spreadY:+gSpreadY.toFixed(2),gateOK}};
   evaluate();
 }
 function evaluate(){
-  if (!scanned){ setGuide('Apunta normal', 'Cuando te guste lo que ves, toca ✦ Escanear.', 0, false); shutter.classList.remove('ready'); updateMaxGuide(null); return; }
-  const an = lastAnalysis; if (!an) return;
-  const fr = frameRect(), subj = videoToStage(an.cx, an.cy), p = coverParts();
-  const fcx = fr.x + fr.w / 2, fcy = fr.y + fr.h / 2;
-  const dx = (subj.x - fcx) / fr.w, dy = (subj.y - fcy) / fr.h;
-  const subjW = an.bw * p.vw * p.scale * p.z;
-  const sizeRatio = subjW / fr.w;
-  const tilt = tiltValue();
-  const tiltBad = tilt !== null && Math.abs(tilt) > 6;
-  let pen = Math.min(45, (Math.abs(dx) + Math.abs(dy)) * 55);
-  if (sizeRatio < .38) pen += Math.min(25, (.38 - sizeRatio) * 140);
-  if (sizeRatio > .95) pen += Math.min(22, (sizeRatio - .95) * 120);
-  if (tiltBad) pen += Math.min(25, (Math.abs(tilt) - 4) * 3);
-  if (an.mean < 60) pen += 16; else if (an.mean > 208) pen += 13;
-  if (an.bright > .28) pen += 10;
-  score = Math.max(0, Math.min(100, Math.round(100 - pen)));
-  const isReady = score >= 80 && !tiltBad && Math.abs(dx) <= .18 && Math.abs(dy) <= .18 && sizeRatio >= .34 && sizeRatio <= 1.02;
-  let title, text;
-  if (tiltBad){ title = tilt > 0 ? 'Gíralo ↺' : 'Gíralo ↻'; text = title; }
-  else if (dx > .18){ title = 'Muévete ➡'; text = title; }
-  else if (dx < -.18){ title = 'Muévete ⬅'; text = title; }
-  else if (dy > .18){ title = 'Baja un poco ⬇'; text = title; }
-  else if (dy < -.18){ title = 'Sube un poco ⬆'; text = title; }
-  else if (sizeRatio < .34){ title = 'Acércate'; text = title; }
-  else if (sizeRatio > 1.02){ title = 'Aléjate'; text = title; }
-  else if (an.mean < 60){ title = 'Busca más luz ☀️'; text = title; }
-  else if (an.mean > 215 || an.bright > .3){ title = 'Evita el sol ☀️'; text = title; }
-  else { title = '¡Ahí está!'; text = title; }
-  ready = isReady;
-  setGuide(title, text, score, isReady);
+  if(!locked || !lockRectVideo || !lastAnalysis){
+    ready=false; readyStreak=0; lastReady=false;
+    shutter.classList.remove('ready'); frameEl.classList.remove('ready'); updateMaxGuide(null); return;
+  }
+  const an=lastAnalysis;
+  const fr=frameRect(), subj=videoToStage(an.cx,an.cy), p=coverParts();
+  const fcx=fr.x+fr.w/2, fcy=fr.y+fr.h/2;
+  const dx=(subj.x-fcx)/fr.w, dy=(subj.y-fcy)/fr.h;
+  const subjW=an.bw*p.vw*p.scale*p.z;
+  const sizeRatio=subjW/fr.w;
+  const tilt=tiltValue();
+  const tiltBad=tilt!==null && Math.abs(tilt)>6;
+  const zoomSettled=Math.abs(zoom-zoomTargetZ)<0.09;
+  const okNow = bestScoreNow>=55 && !tiltBad && Math.abs(dx)<=0.16 && Math.abs(dy)<=0.16 && sizeRatio>=0.34 && sizeRatio<=1.02 && zoomSettled;
+  readyStreak = okNow ? readyStreak+1 : 0;
+  const isReady = readyStreak>=2;
+  ready=isReady; score=Math.round(bestScoreNow);
+  frameEl.classList.toggle('ready', isReady);
   shutter.classList.toggle('ready', isReady);
-  if (isReady && !lastReady && navigator.vibrate) navigator.vibrate(25);
-  lastReady = isReady;
-  lastMaxState = {
-    left: dx < -.18, right: dx > .18,
-    up: dy < -.18, down: dy > .18,
-    closer: sizeRatio < .34, farther: sizeRatio > 1.02,
-    tilt: tiltBad ? Math.sign(tilt) : 0,
-    ready: isReady
-  };
+  if(isReady && !lastReady && navigator.vibrate) navigator.vibrate(25);
+  lastReady=isReady;
+  lastMaxState={left:dx<-0.16,right:dx>0.16,up:dy<-0.16,down:dy>0.16,closer:sizeRatio<0.34,farther:sizeRatio>1.02,tilt:tiltBad?Math.sign(tilt):0,ready:isReady};
   updateMaxGuide(lastMaxState);
 }
-setInterval(analyzeNow, 450);
-scanBtn.addEventListener('click', () => {
-  maybeRequestOrientation();
-  if (!startOverlay.hidden){ toast('Primero abre la cámara'); return; }
-  scanBtn.classList.add('scanning');
-  setGuide('Escaneando tu escena…', 'Buscando a tu sujeto y el mejor encuadre.', score, false);
-  shutter.classList.remove('ready');
-  setTimeout(() => {
-    scanBtn.classList.remove('scanning');
-    analyzeNow();
-    const an = lastAnalysis;
-    if (an && video.videoWidth){
-      const p = coverParts();
-      const center = videoToStage(an.cx, an.cy);
-      const subjWStage = an.bw * p.vw * p.scale * p.z;
-      const desiredW = Math.max(150, subjWStage * 1.65);
-      setFrame(center.x - desiredW / 2, center.y - (desiredW * 4 / 3) / 2, desiredW, true);
-    }
-    scanned = true;
-    setTimeout(evaluate, 580);
-  }, 650);
-});
+setInterval(analyzeNow, 380);
+
 /* capture + looks */
 function renderRaw(){
   const fr = frameRect(), vw = video.videoWidth, vh = video.videoHeight;
@@ -775,10 +848,9 @@ function capture(){
 }
 shutter.addEventListener('click', capture);
 $('againBtn').addEventListener('click', () => {
-  $('editor').hidden = true; scanned = false; ready = false; lastReady = false;
-  shutter.classList.remove('ready');
-  setGuide('Apunta normal', 'Cuando te guste lo que ves, toca Escanear.', 0, false);
-  updateMaxGuide(null);
+  $('editor').hidden = true;
+  unlockSteel();
+  zoom = 1; zoomNX = .5; zoomNY = .5; applyPreviewTransform();
 });
 $('downloadBtn').addEventListener('click', () => {
   if (!rawCanvas) return;
@@ -947,8 +1019,8 @@ $('photoDelete').addEventListener('click', async () => {
 });
 /* sin ayuda en cámara: una frase corta a la vez basta */
 /* controls */
-modeCuadroBtn.addEventListener('click', () => setGuideMode('cuadro', true));
-modeMaxBtn.addEventListener('click', () => setGuideMode('max', true));
+modeNormalBtn.addEventListener('click', () => setGuideMode('normal', true));
+modeMaxBtn.addEventListener('click', () => { maybeRequestOrientation(); setGuideMode('max', true); });
 $('switchBtn').addEventListener('click', async () => {
   if (isDemo){ toast('Sin cámara (demo)'); return; }
   facing = facing === 'environment' ? 'user' : 'environment';
@@ -965,6 +1037,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')){
 requestAnimationFrame(() => {
   setFrame(stage.clientWidth * .14, stage.clientHeight * .13, stage.clientWidth * .72, false);
   setGuideMode(guideMode, false);
+  tickZoomLoop();
   refreshGallery(false);
   maybeRequestOrientation();
   startReal();
