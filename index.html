@@ -246,6 +246,8 @@ let stream = null, demoStream = null, demoCanvas = null, demoCtx = null, demoRAF
 let facing = 'environment', isDemo = false, zoom = 1, realZoom = false;
 let ready = false, lastReady = false, score = 0;
 let locked = false, lockRectVideo = null, lockZoom = 1, lostCount = 0, stableCount = 0, readyStreak = 0;
+let faceDet = null, faceBusy = false, faceSignal = null, faceStreak = 0, lastFace = null, faceWatchOn = false;
+const faceApi = (typeof window !== 'undefined' && 'FaceDetector' in window);
 let zoomNX = .5, zoomNY = .5, zoomTargetZ = 1, zoomTargetNX = .5, zoomTargetNY = .5;
 let lastCandidate = null, bestScoreNow = 0;
 let smoothCx = null, smoothCy = null, smoothBw = null, smoothBh = null;
@@ -335,6 +337,7 @@ async function useStream(s, demo){
   video.srcObject = s; applyPreviewTransform();
   try{ await video.play(); }catch(e){}
   cameraReady = true;
+  startFaceWatch();
   startOverlay.hidden = true;
   ready = false; lastReady = false; score = 0; readyStreak = 0; bestScoreNow = 0;
   smoothCx = smoothCy = smoothBw = smoothBh = null;
@@ -621,6 +624,53 @@ function analyzeNow(){
   smoothBh=smoothBh===null?gSpreadY:smoothBh+(gSpreadY-smoothBh)*aSm;
   const exposureOK = mean>38 && mean<222 && brightF<0.42 && darkF<0.55;
   const thirds=[[1/3,1/3],[2/3,1/3],[1/3,2/3],[2/3,2/3],[.5,.55]];
+  function scoreRect(x0,y0,x1,y1){
+    const area=(x1-x0)*(y1-y0);
+    const sSum=rs(iiS,x0,y0,x1,y1);
+    if(sSum<=0) return null;
+    const density=sSum/area;
+    const coverage=rs(iiM,x0,y0,x1,y1)/area;
+    const mxp=rs(iiX,x0,y0,x1,y1)/sSum, myp=rs(iiY,x0,y0,x1,y1)/sSum;
+    const vx=Math.max(0,rs(iiX2,x0,y0,x1,y1)/sSum-mxp*mxp);
+    const vy=Math.max(0,rs(iiY2,x0,y0,x1,y1)/sSum-myp*myp);
+    const fillX=4*Math.sqrt(vx)/Math.max(1,(x1-x0));
+    const fillY=4*Math.sqrt(vy)/Math.max(1,(y1-y0));
+    const fill=(fillX+fillY)/2;
+    const cenX=mxp/sw, cenY=myp/sh;
+    let td=9; for(const t of thirds){ const d=Math.hypot(cenX-t[0],cenY-t[1]); if(d<td) td=d; }
+    const meanIn=rs(iiL,x0,y0,x1,y1)/area;
+    const brightIn=rs(iiB,x0,y0,x1,y1)/area;
+    const darkIn=rs(iiD,x0,y0,x1,y1)/area;
+    const inset=4;
+    const innerS=rs(iiS,x0+inset,y0+inset,x1-inset,y1-inset);
+    const innerArea=Math.max(1,(x1-x0-2*inset)*(y1-y0-2*inset));
+    const ringDensity=Math.max(0,(sSum-innerS))/Math.max(1,area-innerArea);
+    const ringRatio=ringDensity/Math.max(density,0.01);
+    const cw3=(x1-x0)/3, ch3=(y1-y0)/3;
+    const cellShares=[];
+    for(let gy3=0;gy3<3;gy3++) for(let gx3=0;gx3<3;gx3++){
+      cellShares.push(rs(iiS,Math.round(x0+gx3*cw3),Math.round(y0+gy3*ch3),Math.round(x0+(gx3+1)*cw3),Math.round(y0+(gy3+1)*ch3))/sSum);
+    }
+    cellShares.sort((a,b)=>b-a);
+    const topCells=cellShares[0]+cellShares[1]+cellShares[2]+cellShares[3];
+    const areaFrac=((x1-x0)/sw)*((y1-y0)/sh);
+    const lift=(sSum/totalS)/Math.max(0.01,areaFrac);
+    const coherence=0.45*clamp01((topCells-0.44)/0.30)+0.30*clamp01((1.15-ringRatio)/0.55)+0.25*clamp01((lift-1.0)/0.6);
+    let sc=0;
+    sc+=20*clamp01(density/0.15);
+    sc+=16*clamp01(coverage/0.24);
+    sc+=16*(1-clamp01(Math.abs(fill-0.65)/0.6));
+    sc+=20*(1-clamp01(td/0.42));
+    let expSc=14;
+    if(meanIn<70) expSc*=Math.max(0,1-(70-meanIn)/70);
+    else if(meanIn>200) expSc*=Math.max(0,1-(meanIn-200)/55);
+    sc+=expSc;
+    sc-=Math.min(18, clamp01((ringRatio-1.15)/1.6)*12 + clamp01((brightIn-0.20)/0.4)*18 + clamp01((darkIn-0.35)/0.4)*10);
+    sc=Math.max(0,Math.min(100,sc));
+    const nxD=x0/sw, ny=y0/sh, nw=(x1-x0)/sw, nh=(y1-y0)/sh;
+    const nx=mirror?1-(nxD+nw):nxD;
+    return {nx,ny,nw,nh,cx:nx+nw/2,cy:ny+nh/2,score:sc,effScore:sc,face:false,density,coverage,fill,fillX,fillY,thirdsDist:td,meanIn,ringRatio,brightIn,darkIn,coherence,topCells,lift};
+  }
   let best=null;
   const widths=[.64,.76,.88], cxs=[.34,.5,.66], cys=[.38,.5,.62];
   for(const wf of widths){
@@ -630,58 +680,49 @@ function analyzeNow(){
       const x0=Math.round((cxN-wN/2)*sw), x1=Math.round((cxN+wN/2)*sw);
       const y0=Math.round((cyN-hN/2)*sh), y1=Math.round((cyN+hN/2)*sh);
       if(x1-x0<10||y1-y0<10||x0<0||y0<0||x1>sw||y1>sh) continue;
-      const area=(x1-x0)*(y1-y0);
-      const sSum=rs(iiS,x0,y0,x1,y1);
-      if(sSum<=0) continue;
-      const density=sSum/area;
-      const coverage=rs(iiM,x0,y0,x1,y1)/area;
-      const mxp=rs(iiX,x0,y0,x1,y1)/sSum, myp=rs(iiY,x0,y0,x1,y1)/sSum;
-      const vx=Math.max(0,rs(iiX2,x0,y0,x1,y1)/sSum-mxp*mxp);
-      const vy=Math.max(0,rs(iiY2,x0,y0,x1,y1)/sSum-myp*myp);
-      const fillX=4*Math.sqrt(vx)/Math.max(1,(x1-x0));
-      const fillY=4*Math.sqrt(vy)/Math.max(1,(y1-y0));
-      const fill=(fillX+fillY)/2;
-      const cenX=mxp/sw, cenY=myp/sh;
-      let td=9; for(const t of thirds){ const d=Math.hypot(cenX-t[0],cenY-t[1]); if(d<td) td=d; }
-      const meanIn=rs(iiL,x0,y0,x1,y1)/area;
-      const brightIn=rs(iiB,x0,y0,x1,y1)/area;
-      const darkIn=rs(iiD,x0,y0,x1,y1)/area;
-      const inset=4;
-      const innerS=rs(iiS,x0+inset,y0+inset,x1-inset,y1-inset);
-      const innerArea=Math.max(1,(x1-x0-2*inset)*(y1-y0-2*inset));
-      const ringDensity=Math.max(0,(sSum-innerS))/Math.max(1,area-innerArea);
-      const ringRatio=ringDensity/Math.max(density,0.01);
-      let sc=0;
-      sc+=20*clamp01(density/0.15);
-      sc+=16*clamp01(coverage/0.24);
-      sc+=16*(1-clamp01(Math.abs(fill-0.65)/0.6));
-      sc+=20*(1-clamp01(td/0.42));
-      let expSc=14;
-      if(meanIn<70) expSc*=Math.max(0,1-(70-meanIn)/70);
-      else if(meanIn>200) expSc*=Math.max(0,1-(meanIn-200)/55);
-      sc+=expSc;
-      sc-=Math.min(18, clamp01((ringRatio-1.15)/1.6)*12 + clamp01((brightIn-0.20)/0.4)*18 + clamp01((darkIn-0.35)/0.4)*10);
-      sc=Math.max(0,Math.min(100,sc));
-      const nxD=x0/sw, ny=y0/sh, nw=(x1-x0)/sw, nh=(y1-y0)/sh;
-      const nx=mirror?1-(nxD+nw):nxD;
-      const cand={nx,ny,nw,nh,cx:nx+nw/2,cy:ny+nh/2,score:sc,density,coverage,fill,fillX,fillY,thirdsDist:td,meanIn,ringRatio,brightIn,darkIn};
-      if(!best||cand.score>best.score) best=cand;
+      const cand=scoreRect(x0,y0,x1,y1);
+      if(!cand) continue;
+      if(!best||cand.effScore>best.effScore) best=cand;
     }
   }
-  bestScoreNow=best?best.score:0;
+  if(faceSignal && faceSignal.streak>=2 && (performance.now()-faceSignal.ts)<2800){
+    let fw=Math.max(.34,Math.min(.88,faceSignal.w*2.4));
+    let fh=fw*(vw/vh)*(4/3);
+    if(fh>0.96){ fh=.96; fw=fh/((vw/vh)*(4/3)); }
+    let fcx=Math.max(fw/2+0.01,Math.min(1-fw/2-0.01,faceSignal.cx));
+    let fcy=Math.max(fh/2+0.01,Math.min(1-fh/2-0.01,faceSignal.cy-faceSignal.h*0.30));
+    const fx0=Math.round((fcx-fw/2)*sw), fx1=Math.round((fcx+fw/2)*sw);
+    const fy0=Math.round((fcy-fh/2)*sh), fy1=Math.round((fcy+fh/2)*sh);
+    if(fx1-fx0>=10&&fy1-fy0>=10&&fx0>=0&&fy0>=0&&fx1<=sw&&fy1<=sh){
+      const fc=scoreRect(fx0,fy0,fx1,fy1);
+      if(fc){ fc.face=true; fc.effScore=Math.min(100,fc.score+16); if(!best||fc.effScore>best.effScore) best=fc; }
+    }
+  }
+  bestScoreNow=best?best.effScore:0;
   const uniform = !!best && best.coverage>0.55;
   const gateOK = exposureOK && !!best && !uniform;
-  if(best){
-    if(lastCandidate && Math.hypot(best.cx-lastCandidate.cx,best.cy-lastCandidate.cy)<0.08 && Math.abs(best.nw-lastCandidate.nw)<0.14) stableCount++;
+  const LOCK_SCORE=62, UNLOCK_SCORE=50;
+  const requiredScoreFor = (c) => c && c.face ? 60 : LOCK_SCORE + Math.max(0,(0.45-(c?c.coherence:0)))*32;
+  const qualifies = (c) => {
+    if(!c || !exposureOK) return false;
+    if(c.coverage>0.52 || c.coverage<0.03) return false;
+    if(c.density<0.06) return false;
+    if(c.coherence<(c.face?0.18:0.28)) return false;
+    return c.effScore>=requiredScoreFor(c);
+  };
+  const bestQ = qualifies(best);
+  if(bestQ){
+    if(lastCandidate && Math.hypot(best.cx-lastCandidate.cx,best.cy-lastCandidate.cy)<0.10 && Math.abs(best.nw-lastCandidate.nw)<0.16) stableCount++;
     else stableCount=1;
     lastCandidate=best;
   } else { stableCount=0; lastCandidate=null; }
   if(locked && lockRectVideo){
     const lockCx=lockRectVideo.nx+lockRectVideo.nw/2, lockCy=lockRectVideo.ny+lockRectVideo.nh/2;
     const moved = best && Math.hypot(best.cx-lockCx,best.cy-lockCy)>0.30;
-    if((!gateOK && bestScoreNow<48) || moved) lostCount++; else lostCount=0;
-    if(lostCount>=3) unlockSteel();
-  } else if(gateOK && best && best.score>=62 && stableCount>=3){
+    const lostNow = !(best && best.face) && (!best || bestScoreNow<UNLOCK_SCORE || best.coherence<0.22 || best.coverage>0.55 || !exposureOK);
+    if(lostNow || moved) lostCount++; else lostCount=0;
+    if(lostCount>=4) unlockSteel();
+  } else if(bestQ && stableCount>=4){
     lockSteel(best);
   }
   if(locked && lockRectVideo){
@@ -700,7 +741,11 @@ function analyzeNow(){
     }
   }
   lastAnalysis={cx:smoothCx,cy:smoothCy,bw:smoothBw,bh:smoothBh,mean,dark:darkF,bright:brightF};
-  window.__steelDebug={locked,ready,score:Math.round(bestScoreNow),stableCount,zoom:+zoom.toFixed(3),zoomTargetZ:+zoomTargetZ.toFixed(3),mode:guideMode,frameShown:frameEl.classList.contains('show'),lockRect:lockRectVideo,best:best?{score:Math.round(best.score),density:+best.density.toFixed(3),coverage:+best.coverage.toFixed(3),fill:+best.fill.toFixed(2),fillX:+best.fillX.toFixed(2),fillY:+best.fillY.toFixed(2),thirds:+best.thirdsDist.toFixed(2),meanIn:Math.round(best.meanIn),ring:+best.ringRatio.toFixed(2),bright:+best.brightIn.toFixed(2),cx:+best.cx.toFixed(2),cy:+best.cy.toFixed(2),nw:+best.nw.toFixed(2)}:null,global:{mean:Math.round(mean),bright:+brightF.toFixed(2),dark:+darkF.toFixed(2),spreadX:+gSpreadX.toFixed(2),spreadY:+gSpreadY.toFixed(2),gateOK}};
+  window.__steelDebug={locked,ready,score:Math.round(bestScoreNow),stableCount,qualifies:bestQ,reqScore:best?Math.round(requiredScoreFor(best)):null,zoom:+zoom.toFixed(3),zoomTargetZ:+zoomTargetZ.toFixed(3),mode:guideMode,frameShown:frameEl.classList.contains('show'),lockRect:lockRectVideo,
+  face:{api:faceApi,det:!!faceDet,streak:faceStreak,sig:faceSignal?{cx:+faceSignal.cx.toFixed(2),cy:+faceSignal.cy.toFixed(2),w:+faceSignal.w.toFixed(2),h:+faceSignal.h.toFixed(2),streak:faceSignal.streak}:null},
+  best:best?{score:Math.round(best.score),eff:Math.round(best.effScore),face:!!best.face,coherence:+best.coherence.toFixed(2),topCells:+best.topCells.toFixed(2),lift:+best.lift.toFixed(2),
+  density:+best.density.toFixed(3),coverage:+best.coverage.toFixed(3),fill:+best.fill.toFixed(2),fillX:+best.fillX.toFixed(2),fillY:+best.fillY.toFixed(2),thirds:+best.thirdsDist.toFixed(2),meanIn:Math.round(best.meanIn),ring:+best.ringRatio.toFixed(2),bright:+best.brightIn.toFixed(2),cx:+best.cx.toFixed(2),cy:+best.cy.toFixed(2),nw:+best.nw.toFixed(2)}:null,
+  global:{mean:Math.round(mean),bright:+brightF.toFixed(2),dark:+darkF.toFixed(2),spreadX:+gSpreadX.toFixed(2),spreadY:+gSpreadY.toFixed(2),gateOK}};
   evaluate();
 }
 function evaluate(){
@@ -726,6 +771,40 @@ function evaluate(){
   lastReady=isReady;
   lastMaxState={left:dx<-0.16,right:dx>0.16,up:dy<-0.16,down:dy>0.16,closer:sizeRatio<0.40,farther:sizeRatio>1.25,tilt:tiltBad?Math.sign(tilt):0,ready:isReady};
   updateMaxGuide(lastMaxState);
+}
+function startFaceWatch(){
+  if(faceWatchOn) return; faceWatchOn = true;
+  if(!faceApi) return;
+  try{ faceDet = new FaceDetector({fastMode:true, maxDetectedFaces:3}); }catch(e){ faceDet = null; return; }
+  setInterval(async () => {
+    if(faceBusy || !cameraReady || !startOverlay.hidden || video.readyState < 2 || !video.videoWidth) return;
+    faceBusy = true;
+    try{
+      const faces = await faceDet.detect(video);
+      const now = performance.now();
+      let pick = null;
+      if(faces && faces.length){
+        for(const f of faces){
+          const bb = f.boundingBox; if(!bb) continue;
+          const w = bb.width / video.videoWidth, h = bb.height / video.videoHeight, area = w * h;
+          if(area < 0.004 || area > 0.40) continue;
+          const cand = {cx:(bb.x + bb.width/2) / video.videoWidth, cy:(bb.y + bb.height/2) / video.videoHeight, w, h, area};
+          if(!pick || cand.area > pick.area) pick = cand;
+        }
+      }
+      if(pick){
+        const mir = (facing === 'user' && !isDemo);
+        const cxD = mir ? 1 - pick.cx : pick.cx;
+        if(lastFace && Math.hypot(cxD - lastFace.cx, pick.cy - lastFace.cy) < 0.08) faceStreak++; else faceStreak = 1;
+        lastFace = {cx:cxD, cy:pick.cy, w:pick.w, h:pick.h};
+        faceSignal = {cx:cxD, cy:pick.cy, w:pick.w, h:pick.h, ts:now, streak:faceStreak, count:faces.length};
+      } else {
+        faceStreak = 0; lastFace = null;
+        if(faceSignal) faceSignal.count = 0;
+      }
+    }catch(e){}
+    faceBusy = false;
+  }, 700);
 }
 setInterval(analyzeNow, 380);
 

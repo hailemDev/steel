@@ -17,7 +17,7 @@ Todas tus fotos quedan guardadas dentro de la app, en **Mis fotos** (el botón r
 
 Al abrir, steel pide a Chrome la resolución más alta que tu cámara pueda dar en ese momento. El acercamiento es de la vista previa: tu foto se recorta desde ese original, a la resolución real de la captura, con una mejora automática de luz, color y nitidez (look **Auto**) y descarga JPEG de alta calidad. En **Mis fotos**, toca una foto y verás sus medidas exactas (ancho × alto y peso).
 
-Notas honestas: Chrome para Android da a las webs el video de la cámara, no siempre la foto gigante de la app de cámara del teléfono, así que la resolución real depende de lo que Chrome exponga en tu equipo. La búsqueda del encuadre es un análisis de imagen en tu teléfono (sujeto, luz, bordes y posición), no una IA en la nube: funciona sin conexión y tus fotos nunca salen del teléfono.
+Notas honestas: Chrome para Android da a las webs el video de la cámara, no siempre la foto gigante de la app de cámara del teléfono, así que la resolución real depende de lo que Chrome exponga en tu equipo. La búsqueda del encuadre es un análisis de imagen en tu teléfono (sujeto, luz, bordes y posición), no una IA en la nube: funciona sin conexión y tus fotos nunca salen del teléfono. Si tu Chrome trae detección de rostros en el teléfono, también la usa como señal extra dentro del teléfono; si no, sigue solo con ese análisis.
 
 ## Usarla
 
