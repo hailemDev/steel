@@ -1,7 +1,7 @@
 {
   "name": "steel",
   "short_name": "steel",
-  "description": "Apunta, toca Escanear, sigue la flecha y toma tu foto. Tus fotos quedan en Mis fotos.",
+  "description": "Apunta, toca Escanear, sigue la flecha y dispara. Tus fotos quedan en Mis fotos.",
   "lang": "es",
   "start_url": ".",
   "scope": "./",
@@ -10,7 +10,17 @@
   "background_color": "#0b0810",
   "theme_color": "#c13584",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
   ]
 }

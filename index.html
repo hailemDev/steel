@@ -119,21 +119,16 @@
   @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
   [hidden]{display:none!important}
-  #stepCard{position:absolute;top:calc(env(safe-area-inset-top,0px) + 74px);left:50%;transform:translateX(-50%);z-index:11;
-    display:flex;align-items:center;gap:11px;width:min(92%,430px);padding:13px 16px;border-radius:20px;
-    background:rgba(8,6,16,.82);border:2px solid rgba(255,255,255,.55);backdrop-filter:blur(10px);
-    box-shadow:0 10px 28px rgba(0,0,0,.5);font-size:19px;font-weight:800;line-height:1.3;text-align:left}
-  #stepCard .num{flex:0 0 auto;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:20px;font-weight:900;color:#14101c;
-    background:linear-gradient(135deg,#fcaf45,#fd1d1d 55%,#c13584)}
+  #stepCard{position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);left:50%;transform:translateX(-50%);z-index:11;
+    display:flex;align-items:center;justify-content:center;width:min(88%,360px);padding:11px 18px;border-radius:99px;
+    background:rgba(8,6,16,.72);border:1.5px solid rgba(255,255,255,.4);backdrop-filter:blur(10px);
+    box-shadow:0 10px 28px rgba(0,0,0,.5);font-size:19px;font-weight:800;line-height:1.25;text-align:center;pointer-events:none}
   #stepCard.ready{border-color:#2ee6a8;color:#b9ffe2}
-  #stepCard.ready .num{background:#2ee6a8}
-  .mode{min-width:0;flex:1;height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
-  .mode small{font-size:12px;font-weight:600;opacity:.75}
-  .mode.on small{opacity:.65}
-  #scanBtn.bigScan{width:100%;height:64px;border-radius:99px;font-size:20px;font-weight:900;letter-spacing:.2px;
-    display:flex;align-items:center;justify-content:center;gap:9px;margin:0 0 14px;
+  .mode{min-width:0;flex:1;height:54px;display:flex;align-items:center;justify-content:center;font-size:16px}
+  #scanBtn.bigScan{width:100%;height:56px;border-radius:99px;font-size:19px;font-weight:900;letter-spacing:.2px;
+    display:flex;align-items:center;justify-content:center;gap:9px;margin:0 0 10px;
     background:linear-gradient(135deg,#4c3fd6,#c13584 45%,#fd1d1d 75%,#fcaf45);box-shadow:0 10px 26px rgba(193,53,132,.5)}
-  #scanBtn.bigScan.again{height:50px;font-size:16px;background:rgba(10,8,16,.65);border:2px solid rgba(255,255,255,.6);box-shadow:none}
+  #scanBtn.bigScan.scanning{animation:pulse .7s ease-in-out infinite}
   #scanBtn .ball{background:none;box-shadow:none;width:auto;height:auto;font-size:23px}
   #scanBtn .lbl{font-size:inherit}
   #actions{gap:8px}
@@ -172,117 +167,84 @@
   .steps li span{font-size:16.5px;line-height:1.45;padding-top:6px}
   .sheetNote{text-align:center;font-size:13.5px;opacity:.75;line-height:1.5;margin:16px 4px 4px}
   .sheetCard .bigbtn{width:100%}
-  #toast{bottom:calc(env(safe-area-inset-bottom,0px) + 275px)}
+  #toast{bottom:calc(env(safe-area-inset-bottom,0px) + 240px)}
+  .edActions{display:flex;gap:12px;padding:14px 14px calc(env(safe-area-inset-bottom,0px) + 18px);margin-top:auto}
+  .edActions .edbtn{flex:1;height:58px;font-size:17px;display:flex;align-items:center;justify-content:center}
+  #singleArrow{width:66px;height:66px;font-size:38px}
 </style>
 </head>
 <body>
 <main id="app">
   <section id="cameraView" class="view" aria-label="Cámara steel">
     <video id="video" playsinline autoplay muted></video>
-    <div id="grid"></div>
     <div id="frame" aria-hidden="true"><span class="box"></span><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i></div>
-    <div id="maxGuide" hidden aria-hidden="true">
-      <div id="arrowLeft" class="maxArrow">←</div>
-      <div id="arrowRight" class="maxArrow">→</div>
-      <div id="arrowUp" class="maxArrow">↑</div>
-      <div id="arrowDown" class="maxArrow">↓</div>
-      <div id="distanceBadge" class="maxBadge" hidden><span class="sym" id="distanceSym">✦</span><span id="distanceText">Toca Escanear</span></div>
-      <div id="tiltBadge" class="maxBadge tilt" hidden><span class="sym" id="tiltSym">⟳</span><span>Gíralo para nivelar</span></div>
-      <div id="readyBadge" class="maxBadge ready" hidden><span class="sym">✓</span><span>¡Ahí está!</span></div>
-    </div>
-    <div id="topbar">
-      <div class="brand"><img src="./icon-192.png" alt="">steel</div>
-      <div class="topbtns">
-        <button id="helpBtn" class="iconbtn" aria-label="Cómo se usa steel" style="font-weight:900;font-size:22px">?</button>
-      </div>
-    </div>
-    <div id="stepCard" role="status"><span class="num" id="stepNum">1</span><span id="stepText">Abriendo tu cámara…</span></div>
+    <div id="maxGuide" hidden aria-hidden="true"><div id="singleArrow" class="maxArrow">➡</div></div>
+    <div id="stepCard" role="status"><span id="stepText">Abriendo cámara…</span></div>
     <div id="startOverlay" hidden>
       <img src="./icon-512.png" alt="Logo de steel">
       <h1>steel</h1>
-      <p>Apunta a lo que quieres fotografiar. Toca el botón grande de Escanear y sigue la instrucción grande de arriba.</p>
+      <p>Apunta, toca ✦ y sigue la flecha.</p>
       <div id="startMsg"></div>
       <button id="startBtn" class="bigbtn">Abrir cámara</button>
       <button id="demoBtn" class="ghostbtn">Probar sin cámara</button>
-      <p class="privacy">Tus fotos se quedan en tu teléfono. El análisis pasa en Chrome, sin subir nada a internet.</p>
+      <p class="privacy">Tus fotos se quedan en tu teléfono.</p>
     </div>
     <div id="bottom">
-      <button id="scanBtn" class="bigScan"><span class="ball">✦</span><span class="lbl" id="scanLbl">Escanear mi foto</span></button>
+      <button id="scanBtn" class="bigScan"><span class="ball">✦</span><span class="lbl" id="scanLbl">Escanear</span></button>
       <div id="modes" role="group" aria-label="Cómo te guío">
-        <button id="modeCuadro" class="mode on"><strong>▢ Cuadro</strong><small>Solo el marco</small></button>
-        <button id="modeMax" class="mode"><strong>🧭 Max</strong><small>Cuadro + flechas</small></button>
+        <button id="modeCuadro" class="mode on">▢ Cuadro</button>
+        <button id="modeMax" class="mode">🧭 Max</button>
       </div>
       <div id="actions">
         <button id="galleryBtn" class="sidebtn" aria-label="Ver mis fotos"><span class="ball" id="galleryBall">🖼<span id="galleryCount" hidden>0</span></span><span>Mis fotos</span></button>
         <button id="shutter" aria-label="Tomar la foto"></button>
-        <button id="switchBtn" class="sidebtn" aria-label="Cambiar a la otra cámara"><span class="ball">⇄</span><span>Cambiar cámara</span></button>
+        <button id="switchBtn" class="sidebtn" aria-label="Cambiar a la otra cámara"><span class="ball">⇄</span><span>Cambiar</span></button>
       </div>
     </div>
   </section>
   <section id="editor" class="view" hidden aria-label="Tu foto steel">
-    <div class="edhead">
-      <button id="againBtn" class="edbtn">↺ Otra foto</button>
-      <div class="brand"><img src="./icon-192.png" alt="">steel</div>
+    <div id="photoWrap"><img id="photoImg" alt="Tu foto"></div>
+    <div id="looks"></div>
+    <div class="edActions">
+      <button id="againBtn" class="edbtn">↺ Repetir</button>
       <button id="downloadBtn" class="edbtn primary">⬇ Descargar</button>
     </div>
-    <div id="photoWrap"><img id="photoImg" alt="Tu foto con el look elegido"></div>
-    <div id="photoInfo"></div>
-    <div id="looks"></div>
-    <p class="hint">Si te gusta, descárgala. También quedó guardada en Mis fotos, a resolución completa.</p>
   </section>
   <section id="galleryView" class="sheetView" hidden aria-label="Mis fotos">
     <div class="sheetHead">
-      <button id="galleryBack" class="edbtn">⬅ Cámara</button>
+      <button id="galleryBack" class="edbtn" aria-label="Volver a la cámara">←</button>
       <h2>Mis fotos</h2>
       <span class="spacer"></span>
     </div>
     <div id="galleryEmpty" class="emptyBox" hidden>
       <div class="big">🖼</div>
-      <h3>Todavía no tienes fotos</h3>
-      <p>Toca el botón grande de la cámara y tu primera foto aparecerá aquí, guardada en tu teléfono.</p>
-      <button id="emptyGo" class="bigbtn">📸 Tomar mi primera foto</button>
+      <h3>Sin fotos aún</h3>
+      <button id="emptyGo" class="bigbtn">📸 Tomar foto</button>
     </div>
     <div id="galleryGrid"></div>
   </section>
   <section id="photoView" class="sheetView" hidden aria-label="Una foto" style="z-index:50">
     <div class="sheetHead">
-      <button id="photoBack" class="edbtn">⬅ Mis fotos</button>
-      <h2>Tu foto</h2>
+      <button id="photoBack" class="edbtn" aria-label="Volver a Mis fotos">←</button>
+      <h2>Foto</h2>
       <span class="spacer"></span>
     </div>
     <img id="photoDetailImg" alt="Tu foto en grande">
     <div id="photoDetailInfo"></div>
     <div class="photoActions">
       <button id="photoDownload" class="bigbtn" style="margin-top:0">⬇ Descargar</button>
-      <button id="photoDelete" class="dangerbtn">🗑 Borrar foto</button>
+      <button id="photoDelete" class="dangerbtn">🗑 Borrar</button>
     </div>
   </section>
-  <div id="helpSheet" hidden role="dialog" aria-label="Cómo se usa steel">
-    <div class="sheetCard">
-      <button id="helpClose" class="iconbtn sheetX" aria-label="Cerrar ayuda">✕</button>
-      <h2>Cómo se usa steel</h2>
-      <p class="sub">Solo son estos 4 pasos. No hay nada más que aprender.</p>
-      <ol class="steps">
-        <li><b>1</b><span>📷 <strong>Apunta</strong> a lo que quieres fotografiar, como una cámara normal.</span></li>
-        <li><b>2</b><span>✨ <strong>Toca Escanear</strong>, el botón grande del fondo. steel pone el cuadro donde tu foto se va a ver mejor.</span></li>
-        <li><b>3</b><span>➡ <strong>Sigue la instrucción grande</strong> de arriba. En modo <strong>Max</strong> sigue también la flecha: muévete, acércate, aléjate o gira el teléfono hasta que se ponga verde y diga ¡Ahí está!</span></li>
-        <li><b>4</b><span>📸 <strong>Toca el botón grande</strong> de la foto. Queda guardada en <strong>Mis fotos</strong>.</span></li>
-      </ol>
-      <p class="sheetNote">Si quieres, arrastra el cuadro con el dedo para moverlo tú. Tus fotos se quedan en tu teléfono: nada se sube a internet.</p>
-      <button id="helpOk" class="bigbtn">Entendido, a tomar fotos</button>
-    </div>
-  </div>
   <div id="toast"></div>
 </main>
 <script>
 const $ = id => document.getElementById(id);
 const stage = $('cameraView'), video = $('video'), frameEl = $('frame');
-const stepCard = $('stepCard'), stepNum = $('stepNum'), stepText = $('stepText');
+const stepCard = $('stepCard'), stepText = $('stepText');
 const shutter = $('shutter'), scanBtn = $('scanBtn'), startOverlay = $('startOverlay');
 const maxGuide = $('maxGuide'), modeCuadroBtn = $('modeCuadro'), modeMaxBtn = $('modeMax');
-const maxArrows = {left:$('arrowLeft'), right:$('arrowRight'), up:$('arrowUp'), down:$('arrowDown')};
-const distanceBadge = $('distanceBadge'), distanceSym = $('distanceSym'), distanceText = $('distanceText');
-const tiltBadge = $('tiltBadge'), tiltSym = $('tiltSym'), readyBadge = $('readyBadge');
+const singleArrow = $('singleArrow');
 let stream = null, demoStream = null, demoCanvas = null, demoCtx = null, demoRAF = 0, demoOn = false;
 let facing = 'environment', isDemo = false, zoom = 1, realZoom = false;
 let scanned = false, ready = false, lastReady = false, score = 0;
@@ -308,15 +270,12 @@ function toast(msg){
 }
 function setGuide(title, text, sc, isReady){
   let msg;
-  if (isReady) msg = '¡Ahí está! Toca el botón grande 📸';
-  else if (title === 'Escaneando tu escena…') msg = 'Buscando el mejor encuadre… quédate quieto un momento';
-  else if (title === 'Modo Max') msg = 'Modo Max: toca Escanear y sigue las flechas 🧭';
-  else if (title === 'Modo Cuadro') msg = 'Modo Cuadro: toca Escanear y sigue la instrucción de arriba';
+  if (isReady) msg = '✓ ¡Ahí está!';
+  else if (title === 'Escaneando tu escena…') msg = 'Buscando…';
   else if (scanned) msg = text || title;
-  else msg = 'Apunta a lo que quieres fotografiar';
+  else msg = '📷 Apunta';
   stepText.textContent = msg;
   stepCard.classList.toggle('ready', !!isReady);
-  stepNum.textContent = isReady ? '✓' : (scanned || title === 'Modo Max' || title === 'Modo Cuadro' ? '2' : '1');
   frameEl.classList.toggle('ready', !!isReady);
 }
 function coverParts(){
@@ -344,7 +303,7 @@ function frameRect(){
 }
 function clampFrame(x, y, w){
   const cw = stage.clientWidth, bottomH = $('bottom').offsetHeight || 210;
-  const topMin = 160;
+  const topMin = 84;
   const bottomLimit = stage.clientHeight - bottomH - 10;
   const maxW = Math.min(cw - 24, Math.max(160, (bottomLimit - topMin) * 0.75));
   w = Math.max(110, Math.min(w, maxW));
@@ -379,8 +338,6 @@ async function useStream(s, demo){
   smoothCx = smoothCy = smoothBw = smoothBh = null;
   frameEl.classList.remove('ready'); frameEl.classList.add('moving');
   setTimeout(()=>frameEl.classList.remove('moving'), 560);
-  scanBtn.classList.remove('again');
-  $('scanLbl').textContent = 'Escanear mi foto';
   setGuide('Apunta normal', 'Cuando te guste lo que ves, toca Escanear.', 0, false);
   updateMaxGuide(null);
   setTimeout(analyzeNow, 350);
@@ -410,7 +367,7 @@ async function startReal(){
   }
   if (!best){
     startOverlay.hidden = false;
-    $('startMsg').textContent = 'No pude abrir la cámara. Revisa el permiso de Chrome en tu teléfono, o prueba la demo sin cámara.';
+    $('startMsg').textContent = 'No pude abrir la cámara. Revisa el permiso en Chrome o prueba sin cámara.';
     return false;
   }
   try{
@@ -517,69 +474,36 @@ function tiltValue(){
   return lastGamma;
 }
 function placeMaxGuide(){
-  if (guideMode !== 'max' || maxGuide.hidden) return;
-  const fr = frameRect(), cw = stage.clientWidth || window.innerWidth, ch = stage.clientHeight || window.innerHeight;
-  const size = 58, gap = 10;
+  if (guideMode !== 'max' || maxGuide.hidden || !singleArrow.classList.contains('show')) return;
+  const fr = frameRect(), size = 66, gap = 8;
   const cx = fr.x + fr.w / 2, cy = fr.y + fr.h / 2;
-  const clampX = x => Math.max(8, Math.min(x, Math.max(8, cw - size - 8)));
-  const clampY = y => Math.max(8, Math.min(y, Math.max(8, ch - size - 8)));
-  const bottomEl = $('bottom');
-  const bottomTop = ch - (bottomEl ? bottomEl.offsetHeight : 0) - 8;
-  let leftX = fr.x - size - gap;
-  if (leftX < 8) leftX = fr.x + 10;
-  let rightX = fr.x + fr.w + gap;
-  if (rightX > cw - size - 8) rightX = fr.x + fr.w - size - 10;
-  let upY = fr.y - size - gap;
-  if (upY < 70) upY = fr.y + 10;
-  let downY = fr.y + fr.h + gap;
-  if (downY > bottomTop - size) downY = Math.max(8, fr.y + fr.h - size - 10);
-  maxArrows.left.style.left = clampX(leftX) + 'px';
-  maxArrows.left.style.top = clampY(cy - size / 2) + 'px';
-  maxArrows.right.style.left = clampX(rightX) + 'px';
-  maxArrows.right.style.top = clampY(cy - size / 2) + 'px';
-  maxArrows.up.style.left = clampX(cx - size / 2) + 'px';
-  maxArrows.up.style.top = clampY(upY) + 'px';
-  maxArrows.down.style.left = clampX(cx - size / 2) + 'px';
-  maxArrows.down.style.top = clampY(downY) + 'px';
-  distanceBadge.style.left = cx + 'px'; distanceBadge.style.top = cy + 'px';
-  readyBadge.style.left = cx + 'px'; readyBadge.style.top = cy + 'px';
-  tiltBadge.style.left = cx + 'px';
-  tiltBadge.style.top = Math.max(72, fr.y - 52) + 'px';
+  let x = cx - size / 2, y = cy - size / 2;
+  const dir = singleArrow.dataset.dir || '';
+  if (dir === 'right') x = fr.x + fr.w - size - gap;
+  else if (dir === 'left') x = fr.x + gap;
+  else if (dir === 'down') y = fr.y + fr.h - size - gap;
+  else if (dir === 'up') y = fr.y + gap;
+  const cw = stage.clientWidth || window.innerWidth, ch = stage.clientHeight || window.innerHeight;
+  x = Math.max(8, Math.min(x, Math.max(8, cw - size - 8)));
+  y = Math.max(8, Math.min(y, Math.max(8, ch - size - 8)));
+  singleArrow.style.left = x + 'px'; singleArrow.style.top = y + 'px';
 }
 function updateMaxGuide(state){
   const show = guideMode === 'max' && cameraReady && startOverlay.hidden && $('editor').hidden && $('galleryView').hidden && $('photoView').hidden;
   maxGuide.hidden = !show;
-  Object.keys(maxArrows).forEach(k => maxArrows[k].classList.remove('show'));
-  distanceBadge.hidden = true; tiltBadge.hidden = true; readyBadge.hidden = true;
-  if (!show) return;
-  placeMaxGuide();
-  if (!state){
-    distanceBadge.hidden = false;
-    distanceSym.textContent = '✦';
-    distanceText.textContent = 'Toca Escanear';
-    placeMaxGuide();
-    return;
-  }
-  maxArrows.left.classList.toggle('show', !!state.left);
-  maxArrows.right.classList.toggle('show', !!state.right);
-  maxArrows.up.classList.toggle('show', !!state.up);
-  maxArrows.down.classList.toggle('show', !!state.down);
-  if (state.ready){
-    readyBadge.hidden = false;
-    placeMaxGuide();
-    return;
-  }
-  if (state.closer || state.farther){
-    distanceBadge.hidden = false;
-    distanceSym.textContent = state.closer ? '＋' : '－';
-    distanceText.textContent = state.closer ? 'Acércate' : 'Aléjate';
-  }
-  if (state.tilt){
-    tiltBadge.hidden = false;
-    tiltSym.textContent = state.tilt > 0 ? '⟲' : '⟳';
-  }
+  singleArrow.classList.remove('show');
+  if (!show || !state || state.ready) return;
+  let dir = '', ch = '';
+  if (state.right){ dir = 'right'; ch = '➡'; }
+  else if (state.left){ dir = 'left'; ch = '⬅'; }
+  else if (state.down){ dir = 'down'; ch = '⬇'; }
+  else if (state.up){ dir = 'up'; ch = '⬆'; }
+  if (!dir) return;
+  singleArrow.textContent = ch; singleArrow.dataset.dir = dir;
+  singleArrow.classList.add('show');
   placeMaxGuide();
 }
+
 function setGuideMode(next, announce){
   guideMode = next === 'max' ? 'max' : 'cuadro';
   try{ localStorage.setItem('steel-mode', guideMode); }catch(e){}
@@ -598,7 +522,7 @@ function setGuideMode(next, announce){
       setGuide('Modo Max', 'Toca ✦ Escanear y sigue las flechas hasta alinear el cuadro.', 0, false);
     }
   }
-  if (announce) toast(guideMode === 'max' ? 'Modo Max: cuadro + flechas' : 'Modo Cuadro: solo el cuadro');
+  if (announce) toast(guideMode === 'max' ? 'Max 🧭' : 'Cuadro ▢');
 }
 /* on-device scene analysis: brightness, edges and the strongest subject area */
 const sample = document.createElement('canvas'); sample.getContext('2d', {willReadFrequently:true});
@@ -672,15 +596,15 @@ function evaluate(){
   score = Math.max(0, Math.min(100, Math.round(100 - pen)));
   const isReady = score >= 80 && !tiltBad && Math.abs(dx) <= .18 && Math.abs(dy) <= .18 && sizeRatio >= .34 && sizeRatio <= 1.02;
   let title, text;
-  if (tiltBad){ title = 'Gíralo un poco para dejarlo derecho ↻'; text = title; }
-  else if (dx > .18){ title = 'Muévete un paso a tu derecha ➡'; text = title; }
-  else if (dx < -.18){ title = 'Muévete un paso a tu izquierda ⬅'; text = title; }
-  else if (dy > .18){ title = 'Baja el teléfono un poco ⬇'; text = title; }
-  else if (dy < -.18){ title = 'Sube el teléfono un poco ⬆'; text = title; }
-  else if (sizeRatio < .34){ title = 'Acércate un poco a tu sujeto'; text = title; }
-  else if (sizeRatio > 1.02){ title = 'Aléjate un poco'; text = title; }
-  else if (an.mean < 60){ title = 'Busca un lugar con más luz ☀️'; text = title; }
-  else if (an.mean > 215 || an.bright > .3){ title = 'Evita el sol directo en la cámara ☀️'; text = title; }
+  if (tiltBad){ title = tilt > 0 ? 'Gíralo ↺' : 'Gíralo ↻'; text = title; }
+  else if (dx > .18){ title = 'Muévete ➡'; text = title; }
+  else if (dx < -.18){ title = 'Muévete ⬅'; text = title; }
+  else if (dy > .18){ title = 'Baja un poco ⬇'; text = title; }
+  else if (dy < -.18){ title = 'Sube un poco ⬆'; text = title; }
+  else if (sizeRatio < .34){ title = 'Acércate'; text = title; }
+  else if (sizeRatio > 1.02){ title = 'Aléjate'; text = title; }
+  else if (an.mean < 60){ title = 'Busca más luz ☀️'; text = title; }
+  else if (an.mean > 215 || an.bright > .3){ title = 'Evita el sol ☀️'; text = title; }
   else { title = '¡Ahí está!'; text = title; }
   ready = isReady;
   setGuide(title, text, score, isReady);
@@ -715,8 +639,6 @@ scanBtn.addEventListener('click', () => {
       setFrame(center.x - desiredW / 2, center.y - (desiredW * 4 / 3) / 2, desiredW, true);
     }
     scanned = true;
-    scanBtn.classList.add('again');
-    $('scanLbl').textContent = 'Escanear de nuevo';
     setTimeout(evaluate, 580);
   }, 650);
 });
@@ -847,7 +769,6 @@ function capture(){
   if (!startOverlay.hidden){ toast('Primero abre la cámara'); return; }
   if (video.readyState < 2 || !video.videoWidth){ toast('La cámara todavía no está lista'); return; }
   rawCanvas = autoEnhance(renderRaw()); currentLook = 'auto';
-  $('photoInfo').textContent = rawCanvas.width + ' × ' + rawCanvas.height + ' · guardada en Mis fotos ✓';
   showEditor();
   savePhotoToGallery(rawCanvas);
   if (navigator.vibrate) navigator.vibrate(35);
@@ -856,8 +777,6 @@ shutter.addEventListener('click', capture);
 $('againBtn').addEventListener('click', () => {
   $('editor').hidden = true; scanned = false; ready = false; lastReady = false;
   shutter.classList.remove('ready');
-  scanBtn.classList.remove('again');
-  $('scanLbl').textContent = 'Escanear mi foto';
   setGuide('Apunta normal', 'Cuando te guste lo que ves, toca Escanear.', 0, false);
   updateMaxGuide(null);
 });
@@ -870,7 +789,7 @@ $('downloadBtn').addEventListener('click', () => {
     a.href = url; a.download = 'steel-' + Date.now() + '.jpg';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
-    toast('Foto descargada ✓ También está en Mis fotos');
+    toast('Descargada ✓');
   }, 'image/jpeg', .95);
 });
 
@@ -986,7 +905,7 @@ function downloadBlob(blob, name, done){
 function openPhoto(photo){
   currentPhoto = photo; deleteArmed = false;
   const del = $('photoDelete');
-  del.classList.remove('confirm'); del.textContent = '🗑 Borrar foto';
+  del.classList.remove('confirm'); del.textContent = '🗑 Borrar';
   const url = URL.createObjectURL(photo.blob);
   $('photoDetailImg').src = url;
   $('photoDetailInfo').textContent = fmtDate(photo.ts) + ' · ' + photo.w + ' × ' + photo.h + ' · ' + fmtSize(photo.blob.size);
@@ -1013,9 +932,9 @@ $('photoDelete').addEventListener('click', async () => {
   if (!deleteArmed){
     deleteArmed = true;
     del.classList.add('confirm');
-    del.textContent = 'Toca otra vez para borrarla';
+    del.textContent = 'Toca otra vez para borrar';
     clearTimeout(deleteTimer);
-    deleteTimer = setTimeout(() => { deleteArmed = false; del.classList.remove('confirm'); del.textContent = '🗑 Borrar foto'; }, 3500);
+    deleteTimer = setTimeout(() => { deleteArmed = false; del.classList.remove('confirm'); del.textContent = '🗑 Borrar'; }, 3500);
     return;
   }
   clearTimeout(deleteTimer);
@@ -1026,36 +945,14 @@ $('photoDelete').addEventListener('click', async () => {
   await refreshGallery(true);
   toast('Foto borrada');
 });
-/* ayuda en 4 pasos */
-function showHelp(){ $('helpSheet').hidden = false; }
-function hideHelp(){
-  $('helpSheet').hidden = true;
-  try{ localStorage.setItem('steel-help-v3', '1'); }catch(e){}
-}
-$('helpBtn').addEventListener('click', showHelp);
-$('helpOk').addEventListener('click', hideHelp);
-$('helpClose').addEventListener('click', hideHelp);
+/* sin ayuda en cámara: una frase corta a la vez basta */
 /* controls */
 modeCuadroBtn.addEventListener('click', () => setGuideMode('cuadro', true));
 modeMaxBtn.addEventListener('click', () => setGuideMode('max', true));
 $('switchBtn').addEventListener('click', async () => {
-  if (isDemo){ toast('Estás en la demo sin cámara'); return; }
+  if (isDemo){ toast('Sin cámara (demo)'); return; }
   facing = facing === 'environment' ? 'user' : 'environment';
   await startReal();
-});
-document.querySelectorAll('.zoom').forEach(btn => {
-  btn.addEventListener('click', async () => {
-    zoom = parseFloat(btn.dataset.z);
-    document.querySelectorAll('.zoom').forEach(el => el.classList.toggle('on', el === btn));
-    if (realZoom){
-      try{
-        const track = stream.getVideoTracks()[0], caps = track.getCapabilities ? track.getCapabilities() : {};
-        await track.applyConstraints({advanced:[{zoom: Math.min(Math.max(zoom, caps.zoom.min || 1), caps.zoom.max || zoom)}]});
-      }catch(e){ realZoom = false; }
-    }
-    applyPreviewTransform();
-    setTimeout(analyzeNow, 250);
-  });
 });
 $('startBtn').addEventListener('click', async () => { await maybeRequestOrientation(); facing = 'environment'; await startReal(); });
 $('demoBtn').addEventListener('click', async () => { await maybeRequestOrientation(); await startDemo(); });
@@ -1069,7 +966,6 @@ requestAnimationFrame(() => {
   setFrame(stage.clientWidth * .14, stage.clientHeight * .13, stage.clientWidth * .72, false);
   setGuideMode(guideMode, false);
   refreshGallery(false);
-  try{ if (!localStorage.getItem('steel-help-v3')) showHelp(); }catch(e){}
   maybeRequestOrientation();
   startReal();
 });
